@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>모두의 독서크루</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eceff3;--card:#fff;--ink:#1c2333;--sub:#6a7384;--line:#e1e5ec;--soft:#f5f7fa;
+--c-info:#2f6fdb;--c-now:#1f9d7a;--c-quote:#d9487d;--c-done:#e08a1e;--c-chat:#7a55d6;--c-news:#0f9bb0;--c-all:#3b4254;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--card:#1b202b;--ink:#e8ebf2;--sub:#97a0b3;--line:#2b3242;--soft:#222837;
+--c-info:#6b9bf2;--c-now:#4cc7a2;--c-quote:#f07aa5;--c-done:#f0aa52;--c-chat:#a58af0;--c-news:#4cc6d9;--c-all:#aab2c5}}
+:root[data-theme="dark"]{--bg:#12151c;--card:#1b202b;--ink:#e8ebf2;--sub:#97a0b3;--line:#2b3242;--soft:#222837;
+--c-info:#6b9bf2;--c-now:#4cc7a2;--c-quote:#f07aa5;--c-done:#f0aa52;--c-chat:#a58af0;--c-news:#4cc6d9;--c-all:#aab2c5}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;font-size:15px;line-height:1.6}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent,var(--c-info));outline-offset:2px}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.top{max-width:1200px;margin:0 auto;padding:10px 16px 0;display:flex;align-items:center;gap:16px}
+.logo{font-weight:700;font-size:20px;letter-spacing:-.02em}
+.logo span{color:var(--c-quote)}
+.tabs{max-width:1200px;margin:0 auto;padding:8px 16px 0;display:flex;gap:6px;overflow-x:auto}
+.tab{border:0;background:none;padding:10px 16px 11px;font-weight:500;color:var(--sub);border-bottom:4px solid transparent;white-space:nowrap;border-radius:8px 8px 0 0}
+.tab .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--bc)}
+.tab:hover{background:var(--soft)}
+.tab.on{color:var(--ink);font-weight:700;border-bottom-color:var(--bc);background:color-mix(in srgb,var(--bc) 10%,transparent)}
+main{max-width:1200px;margin:0 auto;padding:16px;display:grid;grid-template-columns:240px minmax(0,1fr) 270px;gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h3{margin:0 0 10px;font-size:14px;font-weight:700}
+aside{display:flex;flex-direction:column;gap:16px}
+.me{text-align:center}
+.avatar{width:72px;height:72px;border-radius:50%;margin:4px auto 10px;display:grid;place-items:center;font-size:28px;font-weight:700;color:#fff;background:var(--c-chat)}
+.me input{width:100%;text-align:center;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px;font-weight:700}
+.me small{color:var(--sub);display:block;margin-top:6px}
+.stats{display:flex;justify-content:space-around;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.stats b{display:block;font-size:18px}
+.stats span{font-size:12px;color:var(--sub)}
+.mine{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.mine button{width:100%;text-align:left;border:0;background:none;padding:7px 8px;border-radius:6px;border-left:4px solid var(--bc);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.mine button:hover{background:var(--soft)}
+.empty{color:var(--sub);font-size:13px;margin:0}
+#status{margin-bottom:12px;font-size:14px}
+.me .btn{font-size:14px}
+.composer{border-top:4px solid var(--accent)}
+.composer textarea{width:100%;min-height:76px;resize:vertical;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:10px}
+.row{display:flex;gap:8px;margin-top:8px;align-items:center}
+.row select{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px 10px}
+.row .grow{flex:1}
+.btn{border:0;background:var(--accent);color:#fff;font-weight:700;padding:8px 18px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.feed{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.post{border-left:6px solid var(--bc)}
+.ph{display:flex;align-items:center;gap:10px}
+.ph .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px;background:var(--bc)}
+.ph b{display:block;line-height:1.2}
+.ph .av{background:var(--soft);border:2px solid var(--bc);font-size:20px}
+.emos{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0 8px}
+.emos button{border:2px solid transparent;background:var(--soft);border-radius:10px;font-size:20px;padding:2px;line-height:1.3}
+.emos button.on{border-color:var(--c-chat)}
+.ph small{color:var(--sub);font-size:12px}
+.badge{margin-left:auto;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;color:var(--bc);background:color-mix(in srgb,var(--bc) 14%,transparent)}
+.body{margin:10px 0;white-space:pre-wrap;word-break:keep-all}
+.quote{border-left:3px solid var(--bc);padding:2px 0 2px 12px;font-size:16px}
+.book{display:inline-block;font-size:12px;color:var(--sub);background:var(--soft);padding:2px 9px;border-radius:6px;margin-bottom:6px}
+.acts{display:flex;gap:14px;font-size:13px;color:var(--sub);border-top:1px solid var(--line);padding-top:8px}
+.acts button{border:0;background:none;padding:2px 0;color:inherit}
+.acts button.liked{color:var(--bc);font-weight:700}
+.cm{background:var(--soft);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:14px}
+.cm p{margin:0 0 6px}.cm p b{margin-right:6px}
+.cm form{display:flex;gap:6px}
+.cm input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 10px}
+.cm button{border:0;background:var(--bc);color:#fff;border-radius:6px;padding:6px 12px;font-weight:700}
+.pin{font-size:12px;font-weight:700;color:var(--c-info);margin-bottom:4px}
+.cal{width:100%;border-collapse:collapse;text-align:center;font-size:13px}
+.cal th{font-weight:500;color:var(--sub);padding:3px 0}
+.cal td{padding:2px 0}
+.cal i{display:grid;place-items:center;width:28px;height:28px;margin:auto;border-radius:50%;font-style:normal;position:relative}
+.cal .today{background:var(--ink);color:var(--card);font-weight:700}
+.cal .ev::after{content:"";position:absolute;bottom:1px;width:5px;height:5px;border-radius:50%;background:var(--ec)}
+.cal .sun{color:#e5484d}
+.sched{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.sched li{display:flex;gap:10px;align-items:baseline}
+.sched .d{min-width:42px;font-weight:700;color:var(--ec)}
+.notice{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.notice button{border:0;background:none;text-align:left;padding:0;line-height:1.45}
+.notice button:hover{text-decoration:underline}
+.notice small{display:block;color:var(--sub)}
+@media (max-width:980px){main{grid-template-columns:1fr}
+ .left{order:1}.center{order:0}.right{order:2}
+ aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+</style>
+</head>
+<body>
+<header>
+ <div class="top"><div class="logo">모두의 독서크루</div></div>
+ <nav class="tabs" id="tabs" aria-label="게시판"></nav>
+</header>
+<main>
+ <aside class="left">
+  <section class="card me">
+   <div class="avatar" id="av">?</div>
+   <div id="nickBox"></div>
+   <div class="stats"><div><b id="sP">0</b><span>내 글</span></div><div><b id="sL">0</b><span>받은 공감</span></div><div><b id="sD">0</b><span>완독</span></div></div>
+  </section>
+  <section class="card"><h3>내가 쓴 글</h3><ul class="mine" id="mine"></ul></section>
+  <button id="admBtn" hidden style="border:0;background:none;color:var(--sub);font-size:12px;text-align:left">운영자 로그인</button>
+ </aside>
+ <section class="center" id="center">
+  <div class="card empty" id="status" hidden></div>
+  <div class="card composer" id="composer" hidden>
+   <textarea id="txt" placeholder="오늘 읽은 이야기를 남겨보세요."></textarea>
+   <div class="row" id="bookRow" hidden><input id="book" class="grow" placeholder="책 제목" style="border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px 10px"></div>
+   <div class="row" id="dateRow" hidden><label style="font-size:13px;color:var(--sub)">일정 날짜(선택)</label><input type="date" id="date" style="border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 10px"></div>
+   <div class="row"><select id="sel" aria-label="게시판 선택"></select><span class="grow"></span><button class="btn" id="go" disabled>올리기</button></div>
+  </div>
+  <div class="feed" id="feed"></div>
+ </section>
+ <aside class="right">
+  <section class="card"><h3 id="calT"></h3><table class="cal" id="cal"></table><ul class="sched" id="sched"></ul></section>
+  <section class="card"><h3>공지</h3><ul class="notice" id="notice"></ul></section>
+ </aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SB_URL='https://sthukmodosfkepgkcmli.supabase.co',SB_KEY='sb_publishable_u1ts6gG3PHWTVtEFE0ljSQ_C3CWFuOt';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const B=[
+ {id:'all',name:'전체',c:'--c-all',ph:''},
+ {id:'info',name:'안내',c:'--c-info',ph:'모두에게 알릴 안내를 적어주세요.',adm:1},
+ {id:'now',name:'읽고 있는 책',c:'--c-now',ph:'지금 읽고 있는 책과 한 줄 느낌을 남겨보세요.',book:1},
+ {id:'quote',name:'문장 나눔',c:'--c-quote',ph:'마음에 남은 문장을 적어주세요.',book:1},
+ {id:'done',name:'완독인증',c:'--c-done',ph:'다 읽었다면 한 줄 소감과 함께 인증해보세요.',book:1},
+ {id:'chat',name:'자유수다',c:'--c-chat',ph:'책 이야기든 일상이든 편하게 적어주세요. (개인정보는 적지 마세요)'},
+ {id:'news',name:'소식',c:'--c-news',ph:'모임, 신간, 책 관련 소식을 알려주세요.',adm:1}];
+const EM=['😀','😊','🥰','😎','🤔','😢','😭','😡','😴','🤯','🥳','😇','🤗','😍','🙃'];
+const by=id=>B.find(b=>b.id===id),$=s=>document.getElementById(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
+let uid=null,prof=null,cur='all',busy=false,ready=false,pick='😊',moodOpen=false,msg='',open={};
+let S={posts:[],likes:{},mine:new Set(),cms:{}};
+const admin=()=>!!(prof&&prof.is_admin),allowed=()=>B.slice(1).filter(b=>!b.adm||admin());
+
+async function boot(){
+ try{
+  let{data:{session}}=await sb.auth.getSession();
+  if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
+  uid=session.user.id;await load();
+  setInterval(()=>{if(!document.hidden&&!document.activeElement.matches('input,textarea'))load()},20000);
+ }catch(e){msg='서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.';ready=true;render()}
+}
+async function load(){
+ const[p,l,c,me]=await Promise.all([
+  sb.from('posts').select('*').order('created_at',{ascending:false}).limit(200),
+  sb.from('likes').select('post_id,user_id'),
+  sb.from('comments').select('*').order('created_at'),
+  sb.from('profiles').select('*').eq('id',uid).maybeSingle()]);
+ if(p.error){msg='글을 불러오지 못했어요.';ready=true;render();return}
+ msg='';prof=me.data;
+ S.posts=p.data.map(x=>({id:x.id,b:x.board,t:x.body,book:x.book,emo:x.emo,nick:x.nick,uid:x.author,ts:Date.parse(x.created_at),d:x.event_date,notice:x.board==='info'||x.board==='news',pin:x.board==='info'}));
+ S.likes={};S.mine=new Set();
+ (l.data||[]).forEach(x=>{S.likes[x.post_id]=(S.likes[x.post_id]||0)+1;if(x.user_id===uid)S.mine.add(x.post_id)});
+ S.cms={};(c.data||[]).forEach(x=>(S.cms[x.post_id]=S.cms[x.post_id]||[]).push(x));
+ ready=true;render();
+}
+function tabs(){
+ $('tabs').innerHTML=B.map(b=>`<button class="tab${b.id===cur?' on':''}" style="--bc:var(${b.c})" data-id="${b.id}"><span class="dot"></span>${b.name}</button>`).join('');
+ $('tabs').querySelectorAll('.tab').forEach(t=>t.onclick=()=>{cur=t.dataset.id;render()});
+}
+function render(){
+ const b=by(cur);
+ document.documentElement.style.setProperty('--accent',`var(${b.c})`);
+ tabs();profile();
+ const sel=$('sel'),prev=sel.value,al=allowed();
+ sel.innerHTML=al.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
+ sel.value=cur!=='all'&&al.some(x=>x.id===cur)?cur:(al.some(x=>x.id===prev)?prev:'chat');
+ $('composer').hidden=!(prof&&!(b.adm&&!admin()));
+ let m=msg;
+ if(!m){if(!ready)m='불러오는 중이에요.';else if(!prof)m='글을 쓰려면 왼쪽에서 참여코드를 입력하고 닉네임을 정해주세요.';else if(b.adm&&!admin())m=`‘${b.name}’은 운영자만 글을 쓸 수 있어요.`}
+ $('status').textContent=m;$('status').hidden=!m;
+ syncComposer();
+ const list=S.posts.filter(p=>cur==='all'||p.b===cur);
+ $('feed').innerHTML=list.length?list.map(card).join(''):(ready&&!msg?'<div class="card empty">아직 글이 없어요. 첫 글을 남겨보세요.</div>':'');
+ wire();side();calendar();
+ $('admBtn').hidden=!prof||admin();
+}
+function profile(){
+ const box=$('nickBox');
+ $('av').textContent=prof?prof.emo:(uid?pick:'?');$('av').style.background=(prof||uid)?'var(--soft)':'';
+ if(!uid){box.innerHTML='<small>연결 중…</small>';return}
+ if(prof){
+  box.innerHTML=`<b style="font-size:16px">${esc(prof.nick)}</b>${admin()?' <span class="badge" style="--bc:var(--c-info)">운영자</span>':''}<small>닉네임은 고정이고, 이모티콘은 매일 바꿀 수 있어요</small><button class="btn" id="moodBtn" style="margin-top:8px;width:100%">${moodOpen?'닫기':'오늘의 기분 고르기'}</button>`+(moodOpen?'<div class="emos" id="emos">'+EM.map(e=>`<button type="button" data-e="${e}" class="${e===prof.emo?'on':''}">${e}</button>`).join('')+'</div>':'');
+  $('moodBtn').onclick=()=>{moodOpen=!moodOpen;profile()};
+  if(moodOpen)$('emos').querySelectorAll('button').forEach(b=>b.onclick=async()=>{moodOpen=false;await sb.from('profiles').update({emo:b.dataset.e}).eq('id',uid);load()});
+  return;
+ }
+ if($('nick'))return;
+ const f='border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px;width:100%;margin-bottom:6px;text-align:center';
+ box.innerHTML='<small>오늘의 기분을 골라보세요</small><div class="emos" id="emos">'+EM.map(e=>`<button type="button" data-e="${e}" class="${e===pick?'on':''}">${e}</button>`).join('')+`</div><input id="nick" maxlength="12" placeholder="닉네임 (2~12자)" style="${f}"><input id="jcode" placeholder="참여코드" autocomplete="off" style="${f}"><button class="btn" id="nickGo" style="width:100%">참여하기</button><small id="nickMsg">닉네임은 한 번 정하면 바꿀 수 없어요</small>`;
+ $('nickGo').onclick=join;
+ $('emos').querySelectorAll('button').forEach(b=>b.onclick=()=>{pick=b.dataset.e;$('av').textContent=pick;$('emos').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+}
+async function join(){
+ const n=$('nick').value.trim(),c=$('jcode').value.trim(),m=$('nickMsg');
+ if(n.length<2||n.length>12){m.textContent='닉네임은 2~12자로 입력해주세요.';return}
+ if(!c){m.textContent='참여코드를 입력해주세요.';return}
+ $('nickGo').disabled=true;
+ const{data,error}=await sb.rpc('join_club',{p_code:c,p_nick:n,p_emo:pick});
+ $('nickGo').disabled=false;
+ if(error){m.textContent='처리하지 못했어요. 다시 시도해주세요.';return}
+ if(data==='ok'||data==='has_profile'){await load();return}
+ m.textContent={bad_code:'참여코드가 맞지 않아요.',nick_taken:'이미 사용 중인 닉네임이에요.',invalid:'사용할 수 없는 닉네임이에요.',locked:'시도가 너무 많아요. 잠시 후 다시 해주세요.'}[data]||'처리하지 못했어요.';
+}
+function syncComposer(){
+ const x=by($('sel').value)||B[5];
+ $('txt').placeholder=x.ph;$('bookRow').hidden=!x.book;$('dateRow').hidden=!(admin()&&x.id==='news');
+ $('composer').style.setProperty('--accent',`var(${x.c})`);$('go').style.setProperty('--accent',`var(${x.c})`);
+ $('go').disabled=busy||!$('txt').value.trim();
+}
+function card(p){
+ const b=by(p.b),lk=S.likes[p.id]||0,liked=S.mine.has(p.id),cm=S.cms[p.id]||[],del=p.uid===uid||admin();
+ return `<article class="card post" id="p${p.id}" style="--bc:var(${b.c})">
+ <div class="ph"><div class="av">${esc(p.notice?'📢':(p.emo||p.nick[0]))}</div><div><b>${esc(p.nick)}</b><small>${ago(p.ts)}</small></div><span class="badge">${b.name}</span></div>
+ <div class="body">${p.pin?'<div class="pin">공지</div>':''}${p.book?`<span class="book">${esc(p.book)}</span><br>`:''}${p.b==='quote'?`<div class="quote">${esc(p.t)}</div>`:esc(p.t)}</div>
+ <div class="acts"><button class="lk${liked?' liked':''}" data-id="${p.id}">공감 ${lk}</button><button class="ct" data-id="${p.id}">댓글 ${cm.length}</button>${del?`<button class="del" data-id="${p.id}" style="margin-left:auto">삭제</button>`:''}</div>
+ <div class="cm" ${open[p.id]?'':'hidden'}>${cm.map(c=>`<p><b>${esc((c.emo||'')+' '+c.nick)}</b>${esc(c.body)}${c.author===uid||admin()?` <button class="dc" data-id="${c.id}" style="border:0;background:none;color:var(--sub);font-size:12px">삭제</button>`:''}</p>`).join('')}
+ ${prof?`<form data-id="${p.id}"><input placeholder="댓글을 입력하세요" maxlength="300"><button>등록</button></form>`:'<p class="empty">참여 후 댓글을 쓸 수 있어요.</p>'}</div></article>`;
+}
+function wire(){
+ document.querySelectorAll('.lk').forEach(e=>e.onclick=async()=>{if(!prof)return;const id=+e.dataset.id;
+  if(S.mine.has(id))await sb.from('likes').delete().eq('post_id',id).eq('user_id',uid);else await sb.from('likes').insert({post_id:id});load()});
+ document.querySelectorAll('.ct').forEach(e=>e.onclick=()=>{open[e.dataset.id]=!open[e.dataset.id];render()});
+ document.querySelectorAll('.cm form').forEach(f=>f.onsubmit=async ev=>{ev.preventDefault();const i=f.querySelector('input'),v=i.value.trim();if(!v)return;
+  i.disabled=true;open[f.dataset.id]=true;await sb.from('comments').insert({post_id:+f.dataset.id,body:v});load()});
+ document.querySelectorAll('.del').forEach(e=>e.onclick=async()=>{if(confirm('이 글을 삭제할까요?')){await sb.from('posts').delete().eq('id',+e.dataset.id);load()}});
+ document.querySelectorAll('.dc').forEach(e=>e.onclick=async()=>{if(confirm('이 댓글을 삭제할까요?')){await sb.from('comments').delete().eq('id',+e.dataset.id);load()}});
+}
+function side(){
+ const mine=S.posts.filter(p=>p.uid===uid);
+ $('mine').innerHTML=mine.length?mine.map(p=>`<li><button style="--bc:var(${by(p.b).c})" data-id="${p.id}" data-b="${p.b}">${esc(p.t)}</button></li>`).join(''):'<p class="empty">아직 쓴 글이 없어요.</p>';
+ $('sP').textContent=mine.length;
+ $('sL').textContent=mine.reduce((a,p)=>a+(S.likes[p.id]||0),0);
+ $('sD').textContent=mine.filter(p=>p.b==='done').length;
+ const ns=S.posts.filter(p=>p.notice).slice(0,4);
+ $('notice').innerHTML=ns.length?ns.map(p=>`<li><button data-id="${p.id}" data-b="${p.b}"><span style="color:var(${by(p.b).c});font-weight:700">[${by(p.b).name}]</span> ${esc(p.t.slice(0,34))}${p.t.length>34?'…':''}<small>${ago(p.ts)}</small></button></li>`).join(''):'<li class="empty">등록된 공지가 없어요.</li>';
+ document.querySelectorAll('#mine button,#notice button').forEach(e=>e.onclick=()=>{cur=e.dataset.b;render();const t=document.getElementById('p'+e.dataset.id);t&&t.scrollIntoView({behavior:'smooth',block:'center'})});
+}
+let cy=new Date().getFullYear(),cm=new Date().getMonth(),sd=0;
+function calendar(){
+ const n=new Date(),pre=`${cy}-${String(cm+1).padStart(2,'0')}-`,isNow=cy===n.getFullYear()&&cm===n.getMonth();
+ const evs={};S.posts.forEach(p=>{if(p.d&&p.d.startsWith(pre)){const d=+p.d.slice(8);(evs[d]=evs[d]||[]).push(p.t.slice(0,18))}});
+ const first=new Date(cy,cm,1).getDay(),last=new Date(cy,cm+1,0).getDate();
+ const bs='border:0;background:var(--soft);border-radius:6px;padding:2px 10px;font-size:13px';
+ $('calT').innerHTML=`<span style="display:flex;align-items:center;gap:6px"><button id="cPrev" style="${bs}" aria-label="이전 달">◀</button><span style="flex:1;text-align:center">${cy}년 ${cm+1}월</span><button id="cNext" style="${bs}" aria-label="다음 달">▶</button></span>`+(isNow?'':`<button id="cToday" style="${bs};margin-top:6px;width:100%">오늘로 돌아가기</button>`);
+ const mv=k=>{cm+=k;if(cm<0){cm=11;cy--}if(cm>11){cm=0;cy++}sd=0;calendar()};
+ $('cPrev').onclick=()=>mv(-1);$('cNext').onclick=()=>mv(1);
+ if($('cToday'))$('cToday').onclick=()=>{cy=n.getFullYear();cm=n.getMonth();sd=0;calendar()};
+ let h='<tr>'+'일월화수목금토'.split('').map((d,i)=>`<th class="${i?'':'sun'}">${d}</th>`).join('')+'</tr><tr>';
+ for(let i=0;i<first;i++)h+='<td></td>';
+ for(let d=1;d<=last;d++){const wd=(first+d-1)%7,e=evs[d],t=isNow&&d===n.getDate();
+  h+=`<td><i data-d="${d}" class="${t?'today ':''}${e?'ev ':''}${wd===0?'sun':''}" style="cursor:pointer;${e?'--ec:var(--c-news);':''}${d===sd?'outline:2px solid var(--c-news);':''}">${d}</i></td>`;
+  if(wd===6&&d<last)h+='</tr><tr>'}
+ $('cal').innerHTML=h+'</tr>';
+ $('cal').querySelectorAll('i[data-d]').forEach(i=>i.onclick=()=>{sd=sd===+i.dataset.d?0:+i.dataset.d;calendar()});
+ const ks=(sd?[sd]:Object.keys(evs).map(Number).sort((a,b)=>a-b)).filter(d=>evs[d]);
+ $('sched').innerHTML=ks.length?ks.map(d=>evs[d].map(t=>`<li style="--ec:var(--c-news)"><span class="d">${cm+1}/${d}</span>${esc(t)}</li>`).join('')).join(''):`<li class="empty">${sd?'이 날은 일정이 없어요.':'이 달에는 등록된 일정이 없어요.'}</li>`;
+}
+$('txt').oninput=syncComposer;$('sel').onchange=syncComposer;
+$('admBtn').onclick=async()=>{const pw=prompt('운영자 비밀번호');if(!pw)return;const{data}=await sb.rpc('admin_login',{p_pw:pw});if(data===true)await load();else alert('비밀번호가 맞지 않아요.')};
+$('go').onclick=async()=>{
+ const b=$('sel').value,x=by(b),t=$('txt').value.trim();if(!t||!prof)return;
+ busy=true;syncComposer();
+ const o={board:b,body:t};
+ if(x.book&&$('book').value.trim())o.book=$('book').value.trim();
+ if(b==='news'&&$('date').value)o.event_date=$('date').value;
+ const{error}=await sb.from('posts').insert(o);
+ busy=false;
+ if(error){msg='저장하지 못했어요. 잠시 후 다시 시도해주세요.';render();return}
+ $('txt').value='';$('book').value='';$('date').value='';cur=b;msg='';await load();
+};
+render();boot();
+</script>
+</body>
+</html>
