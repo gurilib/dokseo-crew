@@ -133,6 +133,11 @@ main{position:relative;z-index:1}
 .hero .hs b{color:var(--ink)}
 .hero .btn{margin-top:14px;padding:10px 26px;border-radius:99px}
 .hero .btn{--accent:var(--c-chat)}
+.mem{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.mem li{display:flex;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px dashed var(--line)}
+.mem b{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mem i{font-style:normal;font-size:11px;color:var(--c-info);border:1px solid var(--c-info);border-radius:99px;padding:0 6px}
+.mem small{color:var(--sub);font-size:11px}
 </style>
 </head>
 <body>
@@ -148,6 +153,7 @@ main{position:relative;z-index:1}
    <div class="stats"><div><b id="sP">0</b><span>내 글</span></div><div><b id="sL">0</b><span>받은 공감</span></div><div><b id="sD">0</b><span>완독</span></div></div>
   </section>
   <section class="card"><h3>내가 쓴 글</h3><ul class="mine" id="mine"></ul></section>
+  <section class="card" id="memberBox" hidden><h3>크루원 명단 <small id="memCnt" style="font-weight:400;color:var(--sub)"></small></h3><ul class="mem" id="members"></ul><p class="empty" style="font-size:12px;margin-top:8px">운영자에게만 보여요</p></section>
   <button id="admBtn" hidden style="border:0;background:none;color:var(--sub);font-size:12px;text-align:left">운영자 로그인</button>
  </aside>
  <section class="center" id="center">
@@ -222,6 +228,8 @@ async function load(){
   sb.from('profiles').select('id',{count:'exact',head:true})]);
  if(p.error){msg='글을 불러오지 못했어요.';ready=true;render();return}
  msg='';prof=me.data;if(typeof cnt.count==='number')crewN=cnt.count;
+ S.members=[];
+ if(prof&&prof.is_admin){const r=await sb.from('profiles').select('nick,emo,is_admin,created_at').order('created_at',{ascending:false});S.members=r.data||[]}
  S.posts=p.data.filter(x=>x.board!=='chat').map(x=>({img:x.image_path,id:x.id,b:x.board,t:x.body,book:x.book,emo:x.emo,nick:x.nick,uid:x.author,ts:Date.parse(x.created_at),d:x.event_date,notice:x.board==='info'||x.board==='news',pin:x.board==='info'}));
  S.likes={};S.mine=new Set();
  (l.data||[]).forEach(x=>{S.likes[x.post_id]=(S.likes[x.post_id]||0)+1;if(x.user_id===uid)S.mine.add(x.post_id)});
@@ -252,7 +260,7 @@ function render(){
  const gv=cur==='scene'&&view==='grid';
  $('vbar').hidden=cur!=='scene';$('vGrid').classList.toggle('on',view==='grid');$('vFeed').classList.toggle('on',view!=='grid');
  $('feed').className=gv?'':'feed';
- $('feed').innerHTML=!list.length?(ready&&!msg?'<div class="card empty" style="margin-top:12px">아직 글이 없어요. 첫 글을 남겨보세요.</div>':''):gv?'<div class="grid">'+list.map(gi).join('')+'</div>':list.map(card).join('');
+ $('feed').innerHTML=!list.length?(ready&&!msg&&!(b.adm&&!admin())?'<div class="card empty" style="margin-top:12px">아직 글이 없어요. 첫 글을 남겨보세요.</div>':''):gv?'<div class="grid">'+list.map(gi).join('')+'</div>':list.map(card).join('');
  wire();side();calendar();
  $('admBtn').hidden=!prof||admin();
 }
@@ -312,6 +320,8 @@ function side(){
  const mine=S.posts.filter(p=>p.uid===uid);
  $('mine').innerHTML=mine.length?mine.map(p=>`<li><button style="--bc:var(${by(p.b).c})" data-id="${p.id}" data-b="${p.b}">${esc(p.t)}</button></li>`).join(''):'<p class="empty">아직 쓴 글이 없어요.</p>';
  $('sP').textContent=mine.length;
+ $('memberBox').hidden=!admin();
+ if(admin()){$('memCnt').textContent=`총 ${S.members.length}명`;$('members').innerHTML=S.members.map(m=>`<li><span>${esc(m.emo)}</span><b>${esc(m.nick)}</b>${m.is_admin?'<i>운영자</i>':''}<small>${new Date(m.created_at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small></li>`).join('')}
  $('sL').textContent=mine.reduce((a,p)=>a+(S.likes[p.id]||0),0);
  $('sD').textContent=mine.filter(p=>p.b==='done').length;
  const ns=S.posts.filter(p=>p.notice).slice(0,4);
