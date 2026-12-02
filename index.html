@@ -107,6 +107,15 @@ main{position:relative;z-index:1}
 .tab.on{background:color-mix(in srgb,var(--bc) 12%,transparent)}
 .card h3{font-family:"Noto Serif KR",Georgia,serif;letter-spacing:-.01em}
 @media (max-width:520px){.tag{display:none}}
+[hidden]{display:none!important}
+.pic{display:block;width:100%;max-height:560px;object-fit:cover;border-radius:10px;margin:10px 0 0;background:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:12px}
+.gi{position:relative;aspect-ratio:1;border:0;padding:0;overflow:hidden;border-radius:6px;background:var(--soft)}
+.gi img{width:100%;height:100%;object-fit:cover;display:block}
+.gm{position:absolute;left:0;right:0;bottom:0;padding:16px 6px 4px;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55));text-align:left}
+.vbar{display:flex;gap:6px;margin-top:12px}
+.vbar button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 14px;font-size:13px}
+.vbar button.on{background:var(--c-chat);color:#fff;border-color:var(--c-chat)}
 </style>
 </head>
 <body>
@@ -129,9 +138,11 @@ main{position:relative;z-index:1}
   <div class="card composer" id="composer" hidden>
    <textarea id="txt" placeholder="오늘 읽은 이야기를 남겨보세요."></textarea>
    <div class="row" id="bookRow" hidden><input id="book" class="grow" placeholder="책 제목" style="border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px 10px"></div>
+   <div class="row" id="picRow" hidden style="flex-direction:column;align-items:stretch"><input type="file" id="pic" accept="image/*"><img id="prev" alt="" hidden class="pic" style="max-height:260px;object-fit:contain"></div>
    <div class="row" id="dateRow" hidden><label style="font-size:13px;color:var(--sub)">일정 날짜(선택)</label><input type="date" id="date" style="border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 10px"></div>
    <div class="row"><select id="sel" aria-label="게시판 선택"></select><span class="grow"></span><button class="btn" id="go" disabled>올리기</button></div>
   </div>
+  <div class="vbar" id="vbar" hidden><button id="vGrid" class="on">▦ 격자로 보기</button><button id="vFeed">☰ 게시물로 보기</button></div>
   <div class="feed" id="feed"></div>
  </section>
  <aside class="right">
@@ -149,16 +160,19 @@ const B=[
  {id:'now',name:'읽고 있는 책',c:'--c-now',ph:'지금 읽고 있는 책과 한 줄 느낌을 남겨보세요.',book:1},
  {id:'quote',name:'문장 나눔',c:'--c-quote',ph:'마음에 남은 문장을 적어주세요.',book:1},
  {id:'done',name:'완독인증',c:'--c-done',ph:'다 읽었다면 한 줄 소감과 함께 인증해보세요.',book:1},
- {id:'chat',name:'자유수다',c:'--c-chat',ph:'책 이야기든 일상이든 편하게 적어주세요. (개인정보는 적지 마세요)'},
+ {id:'scene',name:'독서풍경',c:'--c-chat',ph:'오늘의 독서 풍경에 한마디를 남겨보세요. (개인정보가 보이는 사진은 피해주세요)',img:1},
  {id:'news',name:'소식',c:'--c-news',ph:'모임, 신간, 책 관련 소식을 알려주세요.',adm:1}];
 const EM=['😀','😊','🥰','😎','🤔','😢','😭','😡','😴','🤯','🥳','😇','🤗','😍','🙃'];
 const by=id=>B.find(b=>b.id===id),$=s=>document.getElementById(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
-let uid=null,prof=null,cur='all',busy=false,ready=false,pick='😊',moodOpen=false,msg='',open={};
+let uid=null,prof=null,cur='all',busy=false,ready=false,pick='😊',moodOpen=false,msg='',open={},view='grid';
 let S={posts:[],likes:{},mine:new Set(),cms:{}};
 const admin=()=>!!(prof&&prof.is_admin),allowed=()=>B.slice(1).filter(b=>!b.adm||admin());
 
+const imgUrl=q=>sb.storage.from('scenes').getPublicUrl(q).data.publicUrl;
+const gi=p=>`<button class="gi" data-id="${p.id}" aria-label="사진 크게 보기"><img loading="lazy" alt="" src="${esc(imgUrl(p.img))}"><span class="gm">♡ ${S.likes[p.id]||0} · 댓글 ${(S.cms[p.id]||[]).length}</span></button>`;
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.82)};i.onerror=no;i.src=u})}
 async function boot(){
  try{
   let{data:{session}}=await sb.auth.getSession();
@@ -175,7 +189,7 @@ async function load(){
   sb.from('profiles').select('*').eq('id',uid).maybeSingle()]);
  if(p.error){msg='글을 불러오지 못했어요.';ready=true;render();return}
  msg='';prof=me.data;
- S.posts=p.data.map(x=>({id:x.id,b:x.board,t:x.body,book:x.book,emo:x.emo,nick:x.nick,uid:x.author,ts:Date.parse(x.created_at),d:x.event_date,notice:x.board==='info'||x.board==='news',pin:x.board==='info'}));
+ S.posts=p.data.filter(x=>x.board!=='chat').map(x=>({img:x.image_path,id:x.id,b:x.board,t:x.body,book:x.book,emo:x.emo,nick:x.nick,uid:x.author,ts:Date.parse(x.created_at),d:x.event_date,notice:x.board==='info'||x.board==='news',pin:x.board==='info'}));
  S.likes={};S.mine=new Set();
  (l.data||[]).forEach(x=>{S.likes[x.post_id]=(S.likes[x.post_id]||0)+1;if(x.user_id===uid)S.mine.add(x.post_id)});
  S.cms={};(c.data||[]).forEach(x=>(S.cms[x.post_id]=S.cms[x.post_id]||[]).push(x));
@@ -191,14 +205,17 @@ function render(){
  tabs();profile();
  const sel=$('sel'),prev=sel.value,al=allowed();
  sel.innerHTML=al.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
- sel.value=cur!=='all'&&al.some(x=>x.id===cur)?cur:(al.some(x=>x.id===prev)?prev:'chat');
+ sel.value=cur!=='all'&&al.some(x=>x.id===cur)?cur:(al.some(x=>x.id===prev)?prev:'scene');
  $('composer').hidden=!(prof&&!(b.adm&&!admin()));
  let m=msg;
  if(!m){if(!ready)m='불러오는 중이에요.';else if(!prof)m='글을 쓰려면 왼쪽에서 참여코드를 입력하고 닉네임을 정해주세요.';else if(b.adm&&!admin())m=`‘${b.name}’은 운영자만 글을 쓸 수 있어요.`}
  $('status').textContent=m;$('status').hidden=!m;
  syncComposer();
  const list=S.posts.filter(p=>cur==='all'||p.b===cur);
- $('feed').innerHTML=list.length?list.map(card).join(''):(ready&&!msg?'<div class="card empty">아직 글이 없어요. 첫 글을 남겨보세요.</div>':'');
+ const gv=cur==='scene'&&view==='grid';
+ $('vbar').hidden=cur!=='scene';$('vGrid').classList.toggle('on',view==='grid');$('vFeed').classList.toggle('on',view!=='grid');
+ $('feed').className=gv?'':'feed';
+ $('feed').innerHTML=!list.length?(ready&&!msg?'<div class="card empty" style="margin-top:12px">아직 글이 없어요. 첫 글을 남겨보세요.</div>':''):gv?'<div class="grid">'+list.map(gi).join('')+'</div>':list.map(card).join('');
  wire();side();calendar();
  $('admBtn').hidden=!prof||admin();
 }
@@ -231,26 +248,27 @@ async function join(){
 }
 function syncComposer(){
  const x=by($('sel').value)||B[5];
- $('txt').placeholder=x.ph;$('bookRow').hidden=!x.book;$('dateRow').hidden=!(admin()&&x.id==='news');
+ $('txt').placeholder=x.ph;$('bookRow').hidden=!x.book;$('dateRow').hidden=!(admin()&&x.id==='news');$('picRow').hidden=!x.img;
  $('composer').style.setProperty('--accent',`var(${x.c})`);$('go').style.setProperty('--accent',`var(${x.c})`);
- $('go').disabled=busy||!$('txt').value.trim();
+ $('go').disabled=busy||!($('txt').value.trim()||(x.img&&$('pic').files[0]));
 }
 function card(p){
  const b=by(p.b),lk=S.likes[p.id]||0,liked=S.mine.has(p.id),cm=S.cms[p.id]||[],del=p.uid===uid||admin();
  return `<article class="card post" id="p${p.id}" style="--bc:var(${b.c})">
  <div class="ph"><div class="av">${esc(p.notice?'📢':(p.emo||p.nick[0]))}</div><div><b>${esc(p.nick)}</b><small>${ago(p.ts)}</small></div><span class="badge">${b.name}</span></div>
- <div class="body">${p.pin?'<div class="pin">공지</div>':''}${p.book?`<span class="book">${esc(p.book)}</span><br>`:''}${p.b==='quote'?`<div class="quote">${esc(p.t)}</div>`:esc(p.t)}</div>
+ ${p.img?`<img class="pic" loading="lazy" alt="독서 풍경 사진" src="${esc(imgUrl(p.img))}">`:''}<div class="body">${p.pin?'<div class="pin">공지</div>':''}${p.book?`<span class="book">${esc(p.book)}</span><br>`:''}${p.b==='quote'?`<div class="quote">${esc(p.t)}</div>`:esc(p.t)}</div>
  <div class="acts"><button class="lk${liked?' liked':''}" data-id="${p.id}">공감 ${lk}</button><button class="ct" data-id="${p.id}">댓글 ${cm.length}</button>${del?`<button class="del" data-id="${p.id}" style="margin-left:auto">삭제</button>`:''}</div>
  <div class="cm" ${open[p.id]?'':'hidden'}>${cm.map(c=>`<p><b>${esc((c.emo||'')+' '+c.nick)}</b>${esc(c.body)}${c.author===uid||admin()?` <button class="dc" data-id="${c.id}" style="border:0;background:none;color:var(--sub);font-size:12px">삭제</button>`:''}</p>`).join('')}
  ${prof?`<form data-id="${p.id}"><input placeholder="댓글을 입력하세요" maxlength="300"><button>등록</button></form>`:'<p class="empty">참여 후 댓글을 쓸 수 있어요.</p>'}</div></article>`;
 }
 function wire(){
+ document.querySelectorAll('.gi').forEach(e=>e.onclick=()=>{view='feed';render();const t=document.getElementById('p'+e.dataset.id);t&&t.scrollIntoView({block:'start'})});
  document.querySelectorAll('.lk').forEach(e=>e.onclick=async()=>{if(!prof)return;const id=+e.dataset.id;
   if(S.mine.has(id))await sb.from('likes').delete().eq('post_id',id).eq('user_id',uid);else await sb.from('likes').insert({post_id:id});load()});
  document.querySelectorAll('.ct').forEach(e=>e.onclick=()=>{open[e.dataset.id]=!open[e.dataset.id];render()});
  document.querySelectorAll('.cm form').forEach(f=>f.onsubmit=async ev=>{ev.preventDefault();const i=f.querySelector('input'),v=i.value.trim();if(!v)return;
   i.disabled=true;open[f.dataset.id]=true;await sb.from('comments').insert({post_id:+f.dataset.id,body:v});load()});
- document.querySelectorAll('.del').forEach(e=>e.onclick=async()=>{if(confirm('이 글을 삭제할까요?')){await sb.from('posts').delete().eq('id',+e.dataset.id);load()}});
+ document.querySelectorAll('.del').forEach(e=>e.onclick=async()=>{if(confirm('이 글을 삭제할까요?')){const pp=S.posts.find(x=>x.id===+e.dataset.id);await sb.from('posts').delete().eq('id',+e.dataset.id);if(pp&&pp.img)await sb.storage.from('scenes').remove([pp.img]);load()}});
  document.querySelectorAll('.dc').forEach(e=>e.onclick=async()=>{if(confirm('이 댓글을 삭제할까요?')){await sb.from('comments').delete().eq('id',+e.dataset.id);load()}});
 }
 function side(){
@@ -284,17 +302,21 @@ function calendar(){
  $('sched').innerHTML=ks.length?ks.map(d=>evs[d].map(t=>`<li style="--ec:var(--c-news)"><span class="d">${cm+1}/${d}</span>${esc(t)}</li>`).join('')).join(''):`<li class="empty">${sd?'이 날은 일정이 없어요.':'이 달에는 등록된 일정이 없어요.'}</li>`;
 }
 $('txt').oninput=syncComposer;$('sel').onchange=syncComposer;
+$('pic').onchange=()=>{const f=$('pic').files[0],v=$('prev');if(f){v.src=URL.createObjectURL(f);v.hidden=false}else v.hidden=true;syncComposer()};
+$('vGrid').onclick=()=>{view='grid';render()};$('vFeed').onclick=()=>{view='feed';render()};
 $('admBtn').onclick=async()=>{const pw=prompt('운영자 비밀번호');if(!pw)return;const{data}=await sb.rpc('admin_login',{p_pw:pw});if(data===true)await load();else alert('비밀번호가 맞지 않아요.')};
 $('go').onclick=async()=>{
- const b=$('sel').value,x=by(b),t=$('txt').value.trim();if(!t||!prof)return;
+ const b=$('sel').value,x=by(b),file=x.img?$('pic').files[0]:null;let t=$('txt').value.trim();if(x.img&&!file)return;if(!t&&x.img)t='📷';if(!t||!prof)return;
  busy=true;syncComposer();
  const o={board:b,body:t};
+ if(file){try{const blob=await shrink(file),path=`${uid}/${Date.now()}.jpg`,up=await sb.storage.from('scenes').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;o.image_path=path}catch(e){busy=false;msg='사진을 올리지 못했어요. 다시 시도해주세요.';render();return}}
  if(x.book&&$('book').value.trim())o.book=$('book').value.trim();
  if(b==='news'&&$('date').value)o.event_date=$('date').value;
  const{error}=await sb.from('posts').insert(o);
+ if(error&&o.image_path)await sb.storage.from('scenes').remove([o.image_path]);
  busy=false;
  if(error){msg='저장하지 못했어요. 잠시 후 다시 시도해주세요.';render();return}
- $('txt').value='';$('book').value='';$('date').value='';cur=b;msg='';await load();
+ $('txt').value='';$('book').value='';$('date').value='';$('pic').value='';$('prev').hidden=true;cur=b;msg='';await load();
 };
 render();boot();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
