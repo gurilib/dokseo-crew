@@ -122,11 +122,13 @@ main{position:relative;z-index:1}
 .sg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .sg .gm{display:none}
 .sg .gi{border-radius:5px}
+.crew{margin-left:auto;font-size:13px;font-weight:500;color:var(--ink);background:var(--soft);border:1px solid var(--line);padding:3px 12px;border-radius:99px;white-space:nowrap}
+.crew:empty{display:none}
 </style>
 </head>
 <body>
 <header>
- <div class="top"><div class="logo">모두의 독서크루</div><span class="tag">함께 읽고, 나누는 시간</span></div>
+ <div class="top"><div class="logo">모두의 독서크루</div><span class="tag">함께 읽고, 나누는 시간</span><span class="crew" id="crew"></span></div>
  <nav class="tabs" id="tabs" aria-label="게시판"></nav>
 </header>
 <main>
@@ -173,7 +175,7 @@ const EM=['😀','😊','🥰','😎','🤔','😢','😭','😡','😴','🤯',
 const by=id=>B.find(b=>b.id===id),$=s=>document.getElementById(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
-let uid=null,prof=null,cur='all',busy=false,ready=false,pick='😊',moodOpen=false,msg='',open={},view='grid';
+let uid=null,prof=null,cur='all',busy=false,ready=false,pick='😊',moodOpen=false,msg='',open={},view='grid',crewN=null;
 let S={posts:[],likes:{},mine:new Set(),cms:{}};
 const admin=()=>!!(prof&&prof.is_admin),allowed=()=>B.slice(1).filter(b=>!b.adm||admin());
 
@@ -189,13 +191,14 @@ async function boot(){
  }catch(e){msg='서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.';ready=true;render()}
 }
 async function load(){
- const[p,l,c,me]=await Promise.all([
+ const[p,l,c,me,cnt]=await Promise.all([
   sb.from('posts').select('*').order('created_at',{ascending:false}).limit(200),
   sb.from('likes').select('post_id,user_id'),
   sb.from('comments').select('*').order('created_at'),
-  sb.from('profiles').select('*').eq('id',uid).maybeSingle()]);
+  sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
+  sb.from('profiles').select('id',{count:'exact',head:true})]);
  if(p.error){msg='글을 불러오지 못했어요.';ready=true;render();return}
- msg='';prof=me.data;
+ msg='';prof=me.data;if(typeof cnt.count==='number')crewN=cnt.count;
  S.posts=p.data.filter(x=>x.board!=='chat').map(x=>({img:x.image_path,id:x.id,b:x.board,t:x.body,book:x.book,emo:x.emo,nick:x.nick,uid:x.author,ts:Date.parse(x.created_at),d:x.event_date,notice:x.board==='info'||x.board==='news',pin:x.board==='info'}));
  S.likes={};S.mine=new Set();
  (l.data||[]).forEach(x=>{S.likes[x.post_id]=(S.likes[x.post_id]||0)+1;if(x.user_id===uid)S.mine.add(x.post_id)});
@@ -209,7 +212,7 @@ function tabs(){
 function render(){
  const b=by(cur);
  document.documentElement.style.setProperty('--accent',`var(${b.c})`);
- tabs();profile();
+ tabs();profile();$('crew').textContent=crewN==null?'':`크루원 ${crewN}명`;
  const sel=$('sel'),prev=sel.value,al=allowed();
  sel.innerHTML=al.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
  sel.value=cur!=='all'&&al.some(x=>x.id===cur)?cur:(al.some(x=>x.id===prev)?prev:'scene');
