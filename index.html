@@ -116,6 +116,12 @@ main{position:relative;z-index:1}
 .vbar{display:flex;gap:6px;margin-top:12px}
 .vbar button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 14px;font-size:13px}
 .vbar button.on{background:var(--c-chat);color:#fff;border-color:var(--c-chat)}
+.strip .sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.strip .sh b{font-family:"Noto Serif KR",Georgia,serif;font-size:14px}
+.strip .sh button{border:0;background:none;color:var(--sub);font-size:12px}
+.sg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.sg .gm{display:none}
+.sg .gi{border-radius:5px}
 </style>
 </head>
 <body>
@@ -142,6 +148,7 @@ main{position:relative;z-index:1}
    <div class="row" id="dateRow" hidden><label style="font-size:13px;color:var(--sub)">일정 날짜(선택)</label><input type="date" id="date" style="border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 10px"></div>
    <div class="row"><select id="sel" aria-label="게시판 선택"></select><span class="grow"></span><button class="btn" id="go" disabled>올리기</button></div>
   </div>
+  <div id="strip" hidden style="margin-top:12px"></div>
   <div class="vbar" id="vbar" hidden><button id="vGrid" class="on">▦ 격자로 보기</button><button id="vFeed">☰ 게시물로 보기</button></div>
   <div class="feed" id="feed"></div>
  </section>
@@ -211,7 +218,11 @@ function render(){
  if(!m){if(!ready)m='불러오는 중이에요.';else if(!prof)m='글을 쓰려면 왼쪽에서 참여코드를 입력하고 닉네임을 정해주세요.';else if(b.adm&&!admin())m=`‘${b.name}’은 운영자만 글을 쓸 수 있어요.`}
  $('status').textContent=m;$('status').hidden=!m;
  syncComposer();
- const list=S.posts.filter(p=>cur==='all'||p.b===cur);
+ const list=S.posts.filter(p=>cur==='all'?p.b!=='scene':p.b===cur);
+ const sc=S.posts.filter(p=>p.b==='scene'&&p.img).slice(0,10);
+ $('strip').hidden=!(cur==='all'&&sc.length);
+ $('strip').innerHTML=sc.length?`<div class="card strip"><div class="sh"><b>독서풍경</b><button id="sMore">전체 보기 ›</button></div><div class="sg">${sc.map(gi).join('')}</div></div>`:'';
+ if($('sMore'))$('sMore').onclick=()=>{cur='scene';view='grid';render()};
  const gv=cur==='scene'&&view==='grid';
  $('vbar').hidden=cur!=='scene';$('vGrid').classList.toggle('on',view==='grid');$('vFeed').classList.toggle('on',view!=='grid');
  $('feed').className=gv?'':'feed';
@@ -262,7 +273,7 @@ function card(p){
  ${prof?`<form data-id="${p.id}"><input placeholder="댓글을 입력하세요" maxlength="300"><button>등록</button></form>`:'<p class="empty">참여 후 댓글을 쓸 수 있어요.</p>'}</div></article>`;
 }
 function wire(){
- document.querySelectorAll('.gi').forEach(e=>e.onclick=()=>{view='feed';render();const t=document.getElementById('p'+e.dataset.id);t&&t.scrollIntoView({block:'start'})});
+ document.querySelectorAll('.gi').forEach(e=>e.onclick=()=>{cur='scene';view='feed';render();const t=document.getElementById('p'+e.dataset.id);t&&t.scrollIntoView({block:'start'})});
  document.querySelectorAll('.lk').forEach(e=>e.onclick=async()=>{if(!prof)return;const id=+e.dataset.id;
   if(S.mine.has(id))await sb.from('likes').delete().eq('post_id',id).eq('user_id',uid);else await sb.from('likes').insert({post_id:id});load()});
  document.querySelectorAll('.ct').forEach(e=>e.onclick=()=>{open[e.dataset.id]=!open[e.dataset.id];render()});
