@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>모두의 독서크루</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3eee6;--card:#fffdf9;--ink:#2a2520;--sub:#857b6e;--line:#e7dfd2;--soft:#f6f1e8;
 --c-info:#2f6fdb;--c-now:#1f9d7a;--c-quote:#d9487d;--c-done:#e08a1e;--c-chat:#7a55d6;--c-news:#0f9bb0;--c-all:#3b4254;
@@ -124,11 +124,20 @@ main{position:relative;z-index:1}
 .sg .gi{border-radius:5px}
 .crew{margin-left:auto;font-size:13px;font-weight:500;color:var(--ink);background:var(--soft);border:1px solid var(--line);padding:3px 12px;border-radius:99px;white-space:nowrap}
 .crew:empty{display:none}
+.hero{text-align:center;padding:30px 16px 26px;background:linear-gradient(135deg,color-mix(in srgb,var(--c-chat) 10%,var(--card)),color-mix(in srgb,var(--c-done) 10%,var(--card)));margin-bottom:12px}
+.hero .hl{font-family:"Noto Serif KR",Georgia,serif;font-size:14px;letter-spacing:.12em;color:var(--sub)}
+.hero .hn{display:flex;justify-content:center;align-items:baseline;gap:6px;line-height:1;margin:14px 0 12px}
+.hero .hn span{font-family:"Noto Sans KR",system-ui,sans-serif;font-weight:900;font-size:clamp(76px,17vw,120px);letter-spacing:-.05em;font-variant-numeric:tabular-nums;background:linear-gradient(120deg,var(--c-chat),var(--c-quote));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .hn small{font-size:26px;font-weight:700;color:var(--sub)}
+.hero .hs{font-size:14px;color:var(--sub);word-break:keep-all}
+.hero .hs b{color:var(--ink)}
+.hero .btn{margin-top:14px;padding:10px 26px;border-radius:99px}
+.hero .btn{--accent:var(--c-chat)}
 </style>
 </head>
 <body>
 <header>
- <div class="top"><div class="logo">모두의 독서크루</div><span class="tag">함께 읽고, 나누는 시간</span><span class="crew" id="crew"></span></div>
+ <div class="top"><div class="logo">모두의 독서크루</div><span class="tag">함께 읽고, 나누는 시간</span></div>
  <nav class="tabs" id="tabs" aria-label="게시판"></nav>
 </header>
 <main>
@@ -142,6 +151,7 @@ main{position:relative;z-index:1}
   <button id="admBtn" hidden style="border:0;background:none;color:var(--sub);font-size:12px;text-align:left">운영자 로그인</button>
  </aside>
  <section class="center" id="center">
+  <section class="card hero" id="hero" hidden><div class="hl">함께 읽는 크루원</div><div class="hn"><span id="heroN">0</span><small>명</small></div><div class="hs" id="heroS"></div><button class="btn" id="heroGo" hidden>지금 참여하기</button></section>
   <div class="card empty" id="status" hidden></div>
   <div class="card composer" id="composer" hidden>
    <textarea id="txt" placeholder="오늘 읽은 이야기를 남겨보세요."></textarea>
@@ -182,6 +192,19 @@ const admin=()=>!!(prof&&prof.is_admin),allowed=()=>B.slice(1).filter(b=>!b.adm|
 const imgUrl=q=>sb.storage.from('scenes').getPublicUrl(q).data.publicUrl;
 const gi=p=>`<button class="gi" data-id="${p.id}" aria-label="사진 크게 보기"><img loading="lazy" alt="" src="${esc(imgUrl(p.img))}"><span class="gm">♡ ${S.likes[p.id]||0} · 댓글 ${(S.cms[p.id]||[]).length}</span></button>`;
 function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.82)};i.onerror=no;i.src=u})}
+let heroShown=0,heroT=null;
+function hero(){
+ const h=$('hero');h.hidden=!(cur==='all'&&crewN!=null);if(h.hidden)return;
+ $('heroS').innerHTML=prof?`<b>${esc(prof.nick)}</b>님도 크루원이에요. 오늘의 한 장면을 남겨보세요.`:'다음 크루원은 당신이에요. 참여코드만 있으면 바로 함께할 수 있어요.';
+ $('heroGo').hidden=!!prof||!uid;
+ $('heroGo').onclick=()=>{const t=$('nick')||$('nickBox');t.scrollIntoView({behavior:'smooth',block:'center'});if($('nick'))$('nick').focus()};
+ const to=crewN,n=$('heroN');
+ if(to===heroShown||matchMedia('(prefers-reduced-motion:reduce)').matches){heroShown=to;n.textContent=to;return}
+ const from=heroShown,t0=performance.now(),d=Math.min(1200,400+Math.abs(to-from)*20);
+ cancelAnimationFrame(heroT);
+ const step=t=>{const k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,3);heroShown=Math.round(from+(to-from)*e);n.textContent=heroShown;if(k<1)heroT=requestAnimationFrame(step)};
+ heroT=requestAnimationFrame(step);
+}
 async function boot(){
  try{
   let{data:{session}}=await sb.auth.getSession();
@@ -212,7 +235,7 @@ function tabs(){
 function render(){
  const b=by(cur);
  document.documentElement.style.setProperty('--accent',`var(${b.c})`);
- tabs();profile();$('crew').textContent=crewN==null?'':`크루원 ${crewN}명`;
+ tabs();profile();hero();
  const sel=$('sel'),prev=sel.value,al=allowed();
  sel.innerHTML=al.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
  sel.value=cur!=='all'&&al.some(x=>x.id===cur)?cur:(al.some(x=>x.id===prev)?prev:'scene');
