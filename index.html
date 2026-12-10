@@ -170,6 +170,22 @@ main{position:relative;z-index:1}
 .mem .n{font-size:15px;font-weight:700;white-space:nowrap;text-align:right}
 .mem .n small{font-size:10px;font-weight:400;color:var(--sub);margin-left:2px}
 .mem .n.z{opacity:.5;font-weight:400}
+#memberBox summary{list-style:none;cursor:pointer;font-family:"Noto Serif KR",Georgia,serif;font-weight:700;font-size:14px;gap:8px;align-items:center}
+#memberBox summary::-webkit-details-marker{display:none}
+#memberBox summary span{flex:1}
+#memberBox summary::after{content:"▸";color:var(--sub);font-size:12px}
+#memberBox[open] summary::after{content:"▾"}
+#memberBox .mem{margin-top:10px}
+#mvBar{scroll-margin-top:120px}
+.ov{position:fixed;inset:0;z-index:100;background:rgba(20,16,10,.45);display:grid;place-items:center;padding:20px}
+.dlg{background:var(--card);color:var(--ink);border-radius:16px;padding:22px 20px 16px;width:min(340px,100%);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.dlg p{margin:0 0 14px;line-height:1.6;word-break:keep-all}
+.dlg input{width:100%;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:10px;margin-bottom:12px}
+.db{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.db button{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:10px 16px;font-weight:700;font-size:14px}
+.db .primary{background:var(--c-chat);border-color:var(--c-chat);color:#fff}
+.db .danger{background:#e5484d;border-color:#e5484d;color:#fff}
+@media (max-width:980px){.left>#memberBox,.left>#admBtn{order:-1}}
 </style>
 </head>
 <body>
@@ -185,7 +201,7 @@ main{position:relative;z-index:1}
    <div class="stats"><div><b id="sP">0</b><span>내 글</span></div><div><b id="sL">0</b><span>받은 공감</span></div><div><b id="sD">0</b><span>완독</span></div></div>
   </section>
   <section class="card"><h3>내가 쓴 글</h3><ul class="mine" id="mine"></ul></section>
-  <section class="card" id="memberBox" hidden><h3 class="mh"><span>크루원 명단</span><small id="memCnt"></small></h3><ul class="mem" id="members"></ul></section>
+  <details class="card" id="memberBox" hidden><summary class="mh"><span>크루원 명단</span><small id="memCnt"></small></summary><ul class="mem" id="members"></ul></details>
   <button id="admBtn" hidden style="border:0;background:none;color:var(--sub);font-size:12px;text-align:left">운영자 로그인</button>
  </aside>
  <section class="center" id="center">
@@ -232,6 +248,18 @@ const imgUrl=q=>sb.storage.from('scenes').getPublicUrl(q).data.publicUrl;
 const thumbPath=q=>q.replace(/\.jpg$/,'_t.jpg');
 const gi=p=>`<button class="gi" data-id="${p.id}" aria-label="사진 크게 보기"><img loading="lazy" decoding="async" alt="" src="${esc(imgUrl(thumbPath(p.img)))}" onerror="this.onerror=null;this.src='${esc(imgUrl(p.img))}'"><span class="gm">♡ ${S.likes[p.id]||0} · 댓글 ${(S.cms[p.id]||[]).length}</span></button>`;
 function shrink(f,m=1080,q=.78){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',q)};i.onerror=no;i.src=u})}
+function dlg(o){return new Promise(res=>{
+ const v=document.createElement('div');v.className='ov';
+ v.innerHTML=`<div class="dlg" role="dialog" aria-modal="true"><p>${esc(o.msg).replace(/\n/g,'<br>')}</p>${o.input?`<input id="dlgIn" type="password" autocomplete="off" placeholder="${esc(o.input)}">`:''}<div class="db">${o.buttons.map(b=>`<button data-k="${b.k}" class="${b.kind||''}">${esc(b.label)}</button>`).join('')}</div></div>`;
+ document.body.appendChild(v);
+ const inp=v.querySelector('#dlgIn');if(inp)inp.focus();
+ const done=k=>{const x=inp?inp.value:null;v.remove();res({k,v:x})};
+ v.querySelectorAll('button').forEach(b=>b.onclick=()=>done(b.dataset.k));
+ v.onclick=e=>{if(e.target===v)done('cancel')};
+ if(inp)inp.onkeydown=e=>{if(e.key==='Enter')done(o.buttons[o.buttons.length-1].k)};
+})}
+const yes=(msg,label='삭제')=>dlg({msg,buttons:[{k:'cancel',label:'취소'},{k:'ok',label,kind:'danger'}]}).then(r=>r.k==='ok');
+const say=msg=>dlg({msg,buttons:[{k:'ok',label:'확인',kind:'primary'}]});
 let heroShown=0,heroT=null;
 function hero(){
  const h=$('hero');h.hidden=!(cur==='all'&&crewN!=null&&!mv);if(h.hidden)return;
@@ -297,14 +325,15 @@ function render(){
   $('mvBack').onclick=()=>{mv=null;render()};
   const dl=$('mvDel');
   if(dl)dl.onclick=async()=>{
-   if(!confirm(`${mv.nick}님을 크루원에서 삭제할까요?\n글·댓글·사진이 모두 지워지고 되돌릴 수 없어요.`))return;
-   const ban=confirm('이 기기에서 다시 가입하지 못하게 차단할까요?\n[확인] 삭제하고 차단   [취소] 삭제만');
+   const dr=await dlg({msg:`${mv.nick}님을 크루원에서 삭제할까요?\n글·댓글·사진이 모두 지워지고 되돌릴 수 없어요.`,buttons:[{k:'cancel',label:'취소'},{k:'del',label:'삭제만',kind:'danger'},{k:'ban',label:'삭제하고 차단',kind:'danger'}]});
+   if(dr.k==='cancel')return;
+   const ban=dr.k==='ban';
    const q=await sb.from('posts').select('image_path').eq('author',mv.id).not('image_path','is',null);
    const paths=(q.data||[]).map(x=>x.image_path);
    const r=await sb.rpc('remove_member',{p_id:mv.id,p_ban:ban});
-   if(r.error||r.data!==true){alert('삭제하지 못했어요. 잠시 후 다시 시도해주세요.');return}
+   if(r.error||r.data!==true){await say('삭제하지 못했어요. 잠시 후 다시 시도해주세요.');return}
    if(paths.length)await sb.storage.from('scenes').remove(paths.flatMap(x=>[x,thumbPath(x)]));
-   mv=null;await load();alert('삭제했어요.');
+   mv=null;await load();await say('삭제했어요.');
   };
  }
  $('strip').hidden=!(cur==='all'&&sc.length&&!mv);
@@ -334,9 +363,9 @@ function profile(){
   $('moodBtn').onclick=()=>{moodOpen=!moodOpen;profile()};
   if(moodOpen)$('emos').querySelectorAll('button').forEach(b=>b.onclick=async()=>{moodOpen=false;await sb.from('profiles').update({emo:b.dataset.e}).eq('id',prof.id);load()});
   $('recBtn').onclick=async()=>{
-   if(!confirm('복구 코드를 새로 만들까요?\n이미 받은 코드가 있다면 더 이상 쓸 수 없어요.'))return;
+   if(!await yes('복구 코드를 새로 만들까요?\n이미 받은 코드가 있다면 더 이상 쓸 수 없어요.','새로 만들기'))return;
    const r=await sb.rpc('issue_recovery');
-   if(r.error||!r.data){alert('코드를 만들지 못했어요. 잠시 후 다시 시도해주세요.');return}
+   if(r.error||!r.data){await say('코드를 만들지 못했어요. 잠시 후 다시 시도해주세요.');return}
    recCode=r.data;rcOk=false;profile()};
   return;
  }
@@ -399,8 +428,8 @@ function wire(){
  document.querySelectorAll('.ct').forEach(e=>e.onclick=()=>{open[e.dataset.id]=!open[e.dataset.id];render()});
  document.querySelectorAll('.cm form').forEach(f=>f.onsubmit=async ev=>{ev.preventDefault();const i=f.querySelector('input'),v=i.value.trim();if(!v)return;
   i.disabled=true;open[f.dataset.id]=true;await sb.from('comments').insert({post_id:+f.dataset.id,body:v});load()});
- document.querySelectorAll('.del').forEach(e=>e.onclick=async()=>{if(confirm('이 글을 삭제할까요?')){const pp=S.posts.find(x=>x.id===+e.dataset.id);await sb.from('posts').delete().eq('id',+e.dataset.id);if(pp&&pp.img)await sb.storage.from('scenes').remove([pp.img,thumbPath(pp.img)]);load()}});
- document.querySelectorAll('.dc').forEach(e=>e.onclick=async()=>{if(confirm('이 댓글을 삭제할까요?')){await sb.from('comments').delete().eq('id',+e.dataset.id);load()}});
+ document.querySelectorAll('.del').forEach(e=>e.onclick=async()=>{if(await yes('이 글을 삭제할까요?')){const pp=S.posts.find(x=>x.id===+e.dataset.id);await sb.from('posts').delete().eq('id',+e.dataset.id);if(pp&&pp.img)await sb.storage.from('scenes').remove([pp.img,thumbPath(pp.img)]);load()}});
+ document.querySelectorAll('.dc').forEach(e=>e.onclick=async()=>{if(await yes('이 댓글을 삭제할까요?')){await sb.from('comments').delete().eq('id',+e.dataset.id);load()}});
 }
 function side(){
  const mine=S.posts.filter(p=>prof&&p.uid===prof.id);
@@ -436,9 +465,10 @@ function calendar(){
 }
 $('txt').oninput=syncComposer;$('sel').onchange=syncComposer;
 $('pic').onchange=()=>{const f=$('pic').files[0],v=$('prev');if(f){v.src=URL.createObjectURL(f);v.hidden=false}else v.hidden=true;syncComposer()};
-$('members').onclick=e=>{const b=e.target.closest('.mb');if(!b||!admin())return;const m=S.members.find(x=>x.id===b.dataset.id);if(!m)return;mv={id:m.id,nick:m.nick,emo:m.emo};cur='all';render();window.scrollTo({top:0,behavior:'smooth'})};
+$('memberBox').open=matchMedia('(min-width:981px)').matches;
+$('members').onclick=e=>{const b=e.target.closest('.mb');if(!b||!admin())return;const m=S.members.find(x=>x.id===b.dataset.id);if(!m)return;mv={id:m.id,nick:m.nick,emo:m.emo};cur='all';render();$('mvBar').scrollIntoView({behavior:'smooth',block:'start'})};
 $('vGrid').onclick=()=>{view='grid';render()};$('vFeed').onclick=()=>{view='feed';render()};
-$('admBtn').onclick=async()=>{const pw=prompt('운영자 비밀번호');if(!pw)return;const{data}=await sb.rpc('admin_login',{p_pw:pw});if(data===true)await load();else alert('비밀번호가 맞지 않아요.')};
+$('admBtn').onclick=async()=>{const r=await dlg({msg:'운영자 비밀번호를 입력하세요.',input:'비밀번호',buttons:[{k:'cancel',label:'취소'},{k:'ok',label:'확인',kind:'primary'}]});if(r.k!=='ok'||!r.v)return;const{data}=await sb.rpc('admin_login',{p_pw:r.v});if(data===true)await load();else await say('비밀번호가 맞지 않아요.')};
 $('go').onclick=async()=>{
  const b=$('sel').value,x=by(b),file=x.img?$('pic').files[0]:null;let t=$('txt').value.trim();if(x.img&&!file)return;if(!t&&x.img)t='📷';if(!t||!prof)return;
  busy=true;syncComposer();
