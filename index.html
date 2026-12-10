@@ -138,6 +138,15 @@ main{position:relative;z-index:1}
 .mem b{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mem i{font-style:normal;font-size:11px;color:var(--c-info);border:1px solid var(--c-info);border-radius:99px;padding:0 6px}
 .mem small{color:var(--sub);font-size:11px}
+.lnk{display:block;margin:10px auto 0;border:0;background:none;color:var(--sub);text-decoration:underline;font-size:12px;padding:0;line-height:1.5}
+.rc{margin-top:8px}
+.rc code{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:19px;letter-spacing:.06em;font-weight:700;background:var(--soft);border:1px dashed var(--line);border-radius:10px;padding:12px 4px;margin:8px 0;user-select:all;word-break:break-all}
+.post{position:relative}
+.medal{position:absolute;top:-6px;right:16px;width:42px;height:58px;filter:drop-shadow(0 2px 3px rgba(80,50,10,.25));pointer-events:none}
+.post.isdone .ph{padding-right:56px}
+.post.hl{border-left-color:var(--c-done)}
+.post.hl .body{background:color-mix(in srgb,var(--c-done) 15%,transparent);color:color-mix(in srgb,var(--c-done) 48%,var(--ink));padding:10px 14px;border-radius:10px;font-weight:500}
+.post.hl .book{background:color-mix(in srgb,var(--c-done) 22%,transparent);color:color-mix(in srgb,var(--c-done) 55%,var(--ink))}
 </style>
 </head>
 <body>
@@ -224,7 +233,7 @@ async function load(){
   sb.from('posts').select('*').order('created_at',{ascending:false}).limit(200),
   sb.from('likes').select('post_id,user_id'),
   sb.from('comments').select('*').order('created_at'),
-  sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
+  sb.from('profiles').select('*').eq('owner',uid).maybeSingle(),
   sb.from('profiles').select('id',{count:'exact',head:true})]);
  if(p.error){msg='글을 불러오지 못했어요.';ready=true;render();return}
  msg='';prof=me.data;if(typeof cnt.count==='number')crewN=cnt.count;
@@ -232,7 +241,7 @@ async function load(){
  if(prof&&prof.is_admin){const r=await sb.from('profiles').select('nick,emo,is_admin,created_at').order('created_at',{ascending:false});S.members=r.data||[]}
  S.posts=p.data.filter(x=>x.board!=='chat').map(x=>({img:x.image_path,id:x.id,b:x.board,t:x.body,book:x.book,emo:x.emo,nick:x.nick,uid:x.author,ts:Date.parse(x.created_at),d:x.event_date,notice:x.board==='info'||x.board==='news',pin:x.board==='info'}));
  S.likes={};S.mine=new Set();
- (l.data||[]).forEach(x=>{S.likes[x.post_id]=(S.likes[x.post_id]||0)+1;if(x.user_id===uid)S.mine.add(x.post_id)});
+ (l.data||[]).forEach(x=>{S.likes[x.post_id]=(S.likes[x.post_id]||0)+1;if(prof&&x.user_id===prof.id)S.mine.add(x.post_id)});
  S.cms={};(c.data||[]).forEach(x=>(S.cms[x.post_id]=S.cms[x.post_id]||[]).push(x));
  ready=true;render();
 }
@@ -264,21 +273,52 @@ function render(){
  wire();side();calendar();
  $('admBtn').hidden=!prof||admin();
 }
+let recMode=false,recCode=null,rcOk=false;
 function profile(){
  const box=$('nickBox');
  $('av').textContent=prof?prof.emo:(uid?pick:'?');$('av').style.background=(prof||uid)?'var(--soft)':'';
  if(!uid){box.innerHTML='<small>연결 중…</small>';return}
  if(prof){
-  box.innerHTML=`<b style="font-size:16px">${esc(prof.nick)}</b>${admin()?' <span class="badge" style="--bc:var(--c-info)">운영자</span>':''}<small>닉네임은 고정이고, 이모티콘은 매일 바꿀 수 있어요</small><button class="btn" id="moodBtn" style="margin-top:8px;width:100%">${moodOpen?'닫기':'오늘의 기분 고르기'}</button>`+(moodOpen?'<div class="emos" id="emos">'+EM.map(e=>`<button type="button" data-e="${e}" class="${e===prof.emo?'on':''}">${e}</button>`).join('')+'</div>':'');
+  if(recCode){
+   box.innerHTML=`<b style="font-size:16px">${esc(prof.nick)}</b><div class="rc"><small>복구 코드 · 지금 한 번만 보여요</small><code>${esc(recCode)}</code><button class="btn" id="rcCopy" style="width:100%">복사하기</button><label style="display:block;margin-top:10px;font-size:13px"><input type="checkbox" id="rcOk" ${rcOk?'checked':''}> 안전한 곳에 저장했어요</label><button class="btn" id="rcDone" style="width:100%;margin-top:8px" ${rcOk?'':'disabled'}>확인</button><small>다른 기기에서 이 닉네임으로 들어올 때 필요해요. 잃어버리면 되찾을 수 없어요.</small></div>`;
+   $('rcCopy').onclick=async()=>{try{await navigator.clipboard.writeText(recCode);$('rcCopy').textContent='복사했어요 ✓'}catch(e){$('rcCopy').textContent='직접 적어주세요'}};
+   $('rcOk').onchange=e=>{rcOk=e.target.checked;$('rcDone').disabled=!rcOk};
+   $('rcDone').onclick=()=>{recCode=null;rcOk=false;profile()};
+   return;
+  }
+  box.innerHTML=`<b style="font-size:16px">${esc(prof.nick)}</b>${admin()?' <span class="badge" style="--bc:var(--c-info)">운영자</span>':''}<small>닉네임은 고정이고, 이모티콘은 매일 바꿀 수 있어요</small><button class="btn" id="moodBtn" style="margin-top:8px;width:100%">${moodOpen?'닫기':'오늘의 기분 고르기'}</button>`+(moodOpen?'<div class="emos" id="emos">'+EM.map(e=>`<button type="button" data-e="${e}" class="${e===prof.emo?'on':''}">${e}</button>`).join('')+'</div>':'')+'<button class="lnk" id="recBtn">복구 코드 받기 (다른 기기에서 쓰려면)</button>';
   $('moodBtn').onclick=()=>{moodOpen=!moodOpen;profile()};
-  if(moodOpen)$('emos').querySelectorAll('button').forEach(b=>b.onclick=async()=>{moodOpen=false;await sb.from('profiles').update({emo:b.dataset.e}).eq('id',uid);load()});
+  if(moodOpen)$('emos').querySelectorAll('button').forEach(b=>b.onclick=async()=>{moodOpen=false;await sb.from('profiles').update({emo:b.dataset.e}).eq('id',prof.id);load()});
+  $('recBtn').onclick=async()=>{
+   if(!confirm('복구 코드를 새로 만들까요?\n이미 받은 코드가 있다면 더 이상 쓸 수 없어요.'))return;
+   const r=await sb.rpc('issue_recovery');
+   if(r.error||!r.data){alert('코드를 만들지 못했어요. 잠시 후 다시 시도해주세요.');return}
+   recCode=r.data;rcOk=false;profile()};
   return;
  }
- if($('nick'))return;
- const f='border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px;width:100%;margin-bottom:6px;text-align:center';
- box.innerHTML='<small>오늘의 기분을 골라보세요</small><div class="emos" id="emos">'+EM.map(e=>`<button type="button" data-e="${e}" class="${e===pick?'on':''}">${e}</button>`).join('')+`</div><input id="nick" maxlength="12" placeholder="닉네임 (2~12자)" style="${f}"><input id="jcode" placeholder="참여코드" autocomplete="off" style="${f}"><button class="btn" id="nickGo" style="width:100%">참여하기</button><small id="nickMsg">닉네임은 한 번 정하면 바꿀 수 없어요</small>`;
- $('nickGo').onclick=join;
+ if($('nick')||$('rnick'))return;
+ joinForm();
+}
+function joinForm(){
+ const box=$('nickBox'),f='border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:7px;width:100%;margin-bottom:6px;text-align:center';
+ if(recMode){
+  box.innerHTML=`<small>예전 닉네임과 복구 코드를 입력하세요</small><input id="rnick" maxlength="12" placeholder="닉네임" style="${f}"><input id="rcode" placeholder="복구 코드" autocomplete="off" autocapitalize="characters" style="${f}"><button class="btn" id="rGo" style="width:100%">이전 닉네임으로 들어오기</button><small id="nickMsg"></small><button class="lnk" id="toJoin">처음이에요 · 새로 참여하기</button>`;
+  $('rGo').onclick=recover;$('toJoin').onclick=()=>{recMode=false;joinForm()};
+  return;
+ }
+ box.innerHTML='<small>오늘의 기분을 골라보세요</small><div class="emos" id="emos">'+EM.map(e=>`<button type="button" data-e="${e}" class="${e===pick?'on':''}">${e}</button>`).join('')+`</div><input id="nick" maxlength="12" placeholder="닉네임 (2~12자)" style="${f}"><input id="jcode" placeholder="참여코드" autocomplete="off" style="${f}"><button class="btn" id="nickGo" style="width:100%">참여하기</button><small id="nickMsg">닉네임은 한 번 정하면 바꿀 수 없어요</small><button class="lnk" id="toRec">이전에 참여했어요 · 복구 코드로 들어오기</button>`;
+ $('nickGo').onclick=join;$('toRec').onclick=()=>{recMode=true;joinForm()};
  $('emos').querySelectorAll('button').forEach(b=>b.onclick=()=>{pick=b.dataset.e;$('av').textContent=pick;$('emos').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+}
+async function recover(){
+ const n=$('rnick').value.trim(),c=$('rcode').value.trim(),m=$('nickMsg');
+ if(!n||!c){m.textContent='닉네임과 복구 코드를 입력해주세요.';return}
+ $('rGo').disabled=true;
+ const{data,error}=await sb.rpc('recover_profile',{p_nick:n,p_code:c});
+ $('rGo').disabled=false;
+ if(error){m.textContent='처리하지 못했어요. 다시 시도해주세요.';return}
+ if(data==='ok'||data==='has_profile'){recMode=false;await load();return}
+ m.textContent=data==='locked'?'시도가 너무 많아요. 10분 뒤에 다시 해주세요.':'닉네임이나 복구 코드가 맞지 않아요.';
 }
 async function join(){
  const n=$('nick').value.trim(),c=$('jcode').value.trim(),m=$('nickMsg');
@@ -288,7 +328,8 @@ async function join(){
  const{data,error}=await sb.rpc('join_club',{p_code:c,p_nick:n,p_emo:pick});
  $('nickGo').disabled=false;
  if(error){m.textContent='처리하지 못했어요. 다시 시도해주세요.';return}
- if(data==='ok'||data==='has_profile'){await load();return}
+ if(data==='ok'){const r=await sb.rpc('issue_recovery');if(r.data){recCode=r.data;rcOk=false}await load();return}
+ if(data==='has_profile'){await load();return}
  m.textContent={bad_code:'참여코드가 맞지 않아요.',nick_taken:'이미 사용 중인 닉네임이에요.',invalid:'사용할 수 없는 닉네임이에요.',locked:'시도가 너무 많아요. 잠시 후 다시 해주세요.'}[data]||'처리하지 못했어요.';
 }
 function syncComposer(){
@@ -297,19 +338,20 @@ function syncComposer(){
  $('composer').style.setProperty('--accent',`var(${x.c})`);$('go').style.setProperty('--accent',`var(${x.c})`);
  $('go').disabled=busy||!($('txt').value.trim()||(x.img&&$('pic').files[0]));
 }
+const MEDAL='<svg class="medal" viewBox="0 0 40 56" role="img" aria-label="완독 인증" xmlns="http://www.w3.org/2000/svg"><path d="M9 0h12l4 24H13z" fill="#d9772f"/><path d="M31 0H19l-4 24h12z" fill="#e5a13a"/><circle cx="20" cy="38" r="15" fill="#f4c04f" stroke="#d9962b" stroke-width="2"/><circle cx="20" cy="38" r="10.5" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="1.5"/><polygon points="20,31.2 21.9,35.6 26.7,36 23,39.2 24.2,43.9 20,41.4 15.8,43.9 17,39.2 13.3,36 18.1,35.6" fill="#fff"/></svg>';
 function card(p){
- const b=by(p.b),lk=S.likes[p.id]||0,liked=S.mine.has(p.id),cm=S.cms[p.id]||[],del=p.uid===uid||admin();
- return `<article class="card post" id="p${p.id}" style="--bc:var(${b.c})">
- <div class="ph"><div class="av">${esc(p.notice?'📢':(p.emo||p.nick[0]))}</div><div><b>${esc(p.nick)}</b><small>${ago(p.ts)}</small></div><span class="badge">${b.name}</span></div>
+ const b=by(p.b),lk=S.likes[p.id]||0,liked=S.mine.has(p.id),cm=S.cms[p.id]||[],del=(prof&&p.uid===prof.id)||admin();
+ return `<article class="card post${p.b==='done'?' isdone':''}${cur==='all'&&p.b==='done'?' hl':''}" id="p${p.id}" style="--bc:var(${b.c})">${p.b==='done'?MEDAL:''}
+ <div class="ph"><div class="av">${esc(p.notice?'📢':(p.emo||p.nick[0]))}</div><div><b>${esc(p.nick)}</b><small>${ago(p.ts)}</small></div>${p.b==='done'?'':`<span class="badge">${b.name}</span>`}</div>
  ${p.img?`<img class="pic" loading="lazy" alt="독서 풍경 사진" src="${esc(imgUrl(p.img))}">`:''}<div class="body">${p.pin?'<div class="pin">공지</div>':''}${p.book?`<span class="book">${esc(p.book)}</span><br>`:''}${p.b==='quote'?`<div class="quote">${esc(p.t)}</div>`:esc(p.t)}</div>
  <div class="acts"><button class="lk${liked?' liked':''}" data-id="${p.id}">공감 ${lk}</button><button class="ct" data-id="${p.id}">댓글 ${cm.length}</button>${del?`<button class="del" data-id="${p.id}" style="margin-left:auto">삭제</button>`:''}</div>
- <div class="cm" ${open[p.id]?'':'hidden'}>${cm.map(c=>`<p><b>${esc((c.emo||'')+' '+c.nick)}</b>${esc(c.body)}${c.author===uid||admin()?` <button class="dc" data-id="${c.id}" style="border:0;background:none;color:var(--sub);font-size:12px">삭제</button>`:''}</p>`).join('')}
+ <div class="cm" ${open[p.id]?'':'hidden'}>${cm.map(c=>`<p><b>${esc((c.emo||'')+' '+c.nick)}</b>${esc(c.body)}${(prof&&c.author===prof.id)||admin()?` <button class="dc" data-id="${c.id}" style="border:0;background:none;color:var(--sub);font-size:12px">삭제</button>`:''}</p>`).join('')}
  ${prof?`<form data-id="${p.id}"><input placeholder="댓글을 입력하세요" maxlength="300"><button>등록</button></form>`:'<p class="empty">참여 후 댓글을 쓸 수 있어요.</p>'}</div></article>`;
 }
 function wire(){
  document.querySelectorAll('.gi').forEach(e=>e.onclick=()=>{cur='scene';view='feed';render();const t=document.getElementById('p'+e.dataset.id);t&&t.scrollIntoView({block:'start'})});
  document.querySelectorAll('.lk').forEach(e=>e.onclick=async()=>{if(!prof)return;const id=+e.dataset.id;
-  if(S.mine.has(id))await sb.from('likes').delete().eq('post_id',id).eq('user_id',uid);else await sb.from('likes').insert({post_id:id});load()});
+  if(S.mine.has(id))await sb.from('likes').delete().eq('post_id',id).eq('user_id',prof.id);else await sb.from('likes').insert({post_id:id});load()});
  document.querySelectorAll('.ct').forEach(e=>e.onclick=()=>{open[e.dataset.id]=!open[e.dataset.id];render()});
  document.querySelectorAll('.cm form').forEach(f=>f.onsubmit=async ev=>{ev.preventDefault();const i=f.querySelector('input'),v=i.value.trim();if(!v)return;
   i.disabled=true;open[f.dataset.id]=true;await sb.from('comments').insert({post_id:+f.dataset.id,body:v});load()});
@@ -317,7 +359,7 @@ function wire(){
  document.querySelectorAll('.dc').forEach(e=>e.onclick=async()=>{if(confirm('이 댓글을 삭제할까요?')){await sb.from('comments').delete().eq('id',+e.dataset.id);load()}});
 }
 function side(){
- const mine=S.posts.filter(p=>p.uid===uid);
+ const mine=S.posts.filter(p=>prof&&p.uid===prof.id);
  $('mine').innerHTML=mine.length?mine.map(p=>`<li><button style="--bc:var(${by(p.b).c})" data-id="${p.id}" data-b="${p.b}">${esc(p.t)}</button></li>`).join(''):'<p class="empty">아직 쓴 글이 없어요.</p>';
  $('sP').textContent=mine.length;
  $('memberBox').hidden=!admin();
@@ -356,7 +398,7 @@ $('go').onclick=async()=>{
  const b=$('sel').value,x=by(b),file=x.img?$('pic').files[0]:null;let t=$('txt').value.trim();if(x.img&&!file)return;if(!t&&x.img)t='📷';if(!t||!prof)return;
  busy=true;syncComposer();
  const o={board:b,body:t};
- if(file){try{const blob=await shrink(file),path=`${uid}/${Date.now()}.jpg`,up=await sb.storage.from('scenes').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;o.image_path=path}catch(e){busy=false;msg='사진을 올리지 못했어요. 다시 시도해주세요.';render();return}}
+ if(file){try{const blob=await shrink(file),path=`${prof.id}/${Date.now()}.jpg`,up=await sb.storage.from('scenes').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;o.image_path=path}catch(e){busy=false;msg='사진을 올리지 못했어요. 다시 시도해주세요.';render();return}}
  if(x.book&&$('book').value.trim())o.book=$('book').value.trim();
  if(b==='news'&&$('date').value)o.event_date=$('date').value;
  const{error}=await sb.from('posts').insert(o);
