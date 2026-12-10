@@ -153,6 +153,10 @@ main{position:relative;z-index:1}
 .mvb{border-top:4px solid var(--c-info)}
 .mvc{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);font-size:13px;display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto}
 .mvc small{color:var(--sub)}
+.pc{font-style:normal;font-size:11px;color:var(--sub);background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:0 7px;white-space:nowrap}
+.mem .mb b{flex:0 1 auto}
+.dang{border:1px solid #e5484d;color:#e5484d;background:none;border-radius:8px;padding:4px 12px;font-size:12px;white-space:nowrap}
+.dang:hover{background:#e5484d;color:#fff}
 </style>
 </head>
 <body>
@@ -244,8 +248,8 @@ async function load(){
   sb.from('profiles').select('id',{count:'exact',head:true})]);
  if(p.error){msg='글을 불러오지 못했어요.';ready=true;render();return}
  msg='';prof=me.data;if(typeof cnt.count==='number')crewN=cnt.count;
- S.members=[];
- if(prof&&prof.is_admin){const r=await sb.from('profiles').select('id,nick,emo,is_admin,created_at').order('created_at',{ascending:false});S.members=r.data||[]}
+ S.members=[];S.pc={};
+ if(prof&&prof.is_admin){const r=await sb.from('profiles').select('id,nick,emo,is_admin,created_at').order('created_at',{ascending:false});S.members=r.data||[];const pc=await sb.rpc('post_counts');(pc.data||[]).forEach(x=>S.pc[x.author]=+x.n)}
  S.posts=p.data.filter(x=>x.board!=='chat').map(x=>({img:x.image_path,id:x.id,b:x.board,t:x.body,book:x.book,emo:x.emo,nick:x.nick,uid:x.author,ts:Date.parse(x.created_at),d:x.event_date,notice:x.board==='info'||x.board==='news',pin:x.board==='info'}));
  S.likes={};S.mine=new Set();
  (l.data||[]).forEach(x=>{S.likes[x.post_id]=(S.likes[x.post_id]||0)+1;if(prof&&x.user_id===prof.id)S.mine.add(x.post_id)});
@@ -274,8 +278,20 @@ function render(){
  $('mvBar').hidden=!mv;
  if(mv){
   const cm=Object.values(S.cms).flat().filter(c=>c.author===mv.id).sort((a,b)=>b.created_at.localeCompare(a.created_at));
-  $('mvBar').innerHTML=`<div class="card mvb"><button class="lnk" id="mvBack" style="margin:0 0 8px">← 전체로 돌아가기</button><div style="font-size:18px;font-weight:700">${esc(mv.emo)} ${esc(mv.nick)}<span style="font-weight:400;color:var(--sub);font-size:13px"> · 글 ${list.length}개 · 댓글 ${cm.length}개</span></div>${cm.length?`<ul class="mvc">${cm.slice(0,15).map(c=>{const q=S.posts.find(x=>x.id===c.post_id);return `<li>“${esc(c.body.slice(0,40))}” <small>← ${q?esc(q.nick)+'님 글':'삭제된 글'}</small></li>`}).join('')}</ul>`:''}</div>`;
+  const mm=S.members.find(x=>x.id===mv.id),canDel=!!(mm&&!mm.is_admin&&prof&&mv.id!==prof.id);
+  $('mvBar').innerHTML=`<div class="card mvb"><button class="lnk" id="mvBack" style="margin:0 0 8px">← 전체로 돌아가기</button><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:18px;font-weight:700">${esc(mv.emo)} ${esc(mv.nick)}<span style="font-weight:400;color:var(--sub);font-size:13px"> · 글 ${list.length}개 · 댓글 ${cm.length}개</span></div>${canDel?'<button class="dang" id="mvDel">강제 삭제</button>':''}</div>${cm.length?`<ul class="mvc">${cm.slice(0,15).map(c=>{const q=S.posts.find(x=>x.id===c.post_id);return `<li>“${esc(c.body.slice(0,40))}” <small>← ${q?esc(q.nick)+'님 글':'삭제된 글'}</small></li>`}).join('')}</ul>`:''}</div>`;
   $('mvBack').onclick=()=>{mv=null;render()};
+  const dl=$('mvDel');
+  if(dl)dl.onclick=async()=>{
+   if(!confirm(`${mv.nick}님을 크루원에서 삭제할까요?\n글·댓글·사진이 모두 지워지고 되돌릴 수 없어요.`))return;
+   const ban=confirm('이 기기에서 다시 가입하지 못하게 차단할까요?\n[확인] 삭제하고 차단   [취소] 삭제만');
+   const q=await sb.from('posts').select('image_path').eq('author',mv.id).not('image_path','is',null);
+   const paths=(q.data||[]).map(x=>x.image_path);
+   const r=await sb.rpc('remove_member',{p_id:mv.id,p_ban:ban});
+   if(r.error||r.data!==true){alert('삭제하지 못했어요. 잠시 후 다시 시도해주세요.');return}
+   if(paths.length)await sb.storage.from('scenes').remove(paths);
+   mv=null;await load();alert('삭제했어요.');
+  };
  }
  $('strip').hidden=!(cur==='all'&&sc.length&&!mv);
  $('strip').innerHTML=sc.length?`<div class="card strip"><div class="sh"><b>독서풍경</b><button id="sMore">전체 보기 ›</button></div><div class="sg">${sc.map(gi).join('')}</div></div>`:'';
@@ -332,7 +348,7 @@ async function recover(){
  $('rGo').disabled=false;
  if(error){m.textContent='처리하지 못했어요. 다시 시도해주세요.';return}
  if(data==='ok'||data==='has_profile'){recMode=false;await load();return}
- m.textContent=data==='locked'?'시도가 너무 많아요. 10분 뒤에 다시 해주세요.':'닉네임이나 복구 코드가 맞지 않아요.';
+ m.textContent=data==='locked'?'시도가 너무 많아요. 10분 뒤에 다시 해주세요.':data==='banned'?'참여할 수 없어요. 운영자에게 문의해주세요.':'닉네임이나 복구 코드가 맞지 않아요.';
 }
 async function join(){
  const n=$('nick').value.trim(),c=$('jcode').value.trim(),m=$('nickMsg');
@@ -344,7 +360,7 @@ async function join(){
  if(error){m.textContent='처리하지 못했어요. 다시 시도해주세요.';return}
  if(data==='ok'){const r=await sb.rpc('issue_recovery');if(r.data){recCode=r.data;rcOk=false}await load();return}
  if(data==='has_profile'){await load();return}
- m.textContent={bad_code:'참여코드가 맞지 않아요.',nick_taken:'이미 사용 중인 닉네임이에요.',invalid:'사용할 수 없는 닉네임이에요.',locked:'시도가 너무 많아요. 잠시 후 다시 해주세요.'}[data]||'처리하지 못했어요.';
+ m.textContent={bad_code:'참여코드가 맞지 않아요.',nick_taken:'이미 사용 중인 닉네임이에요.',invalid:'사용할 수 없는 닉네임이에요.',locked:'시도가 너무 많아요. 잠시 후 다시 해주세요.',banned:'참여할 수 없어요. 운영자에게 문의해주세요.'}[data]||'처리하지 못했어요.';
 }
 function syncComposer(){
  const x=by($('sel').value)||B[5];
@@ -377,7 +393,7 @@ function side(){
  $('mine').innerHTML=mine.length?mine.map(p=>`<li><button style="--bc:var(${by(p.b).c})" data-id="${p.id}" data-b="${p.b}">${esc(p.t)}</button></li>`).join(''):'<p class="empty">아직 쓴 글이 없어요.</p>';
  $('sP').textContent=mine.length;
  $('memberBox').hidden=!admin();
- if(admin()){$('memCnt').textContent=`총 ${S.members.length}명`;$('members').innerHTML=S.members.map(m=>`<li><button class="mb" data-id="${m.id}" title="활동 보기"><span>${esc(m.emo)}</span><b>${esc(m.nick)}</b>${m.is_admin?'<i>운영자</i>':''}<small>${new Date(m.created_at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small></button></li>`).join('')}
+ if(admin()){$('memCnt').textContent=`총 ${S.members.length}명`;$('members').innerHTML=S.members.map(m=>`<li><button class="mb" data-id="${m.id}" title="활동 보기"><span>${esc(m.emo)}</span><b>${esc(m.nick)}</b><em class="pc">글 ${S.pc[m.id]||0}</em>${m.is_admin?'<i>운영자</i>':''}<small>${new Date(m.created_at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small></button></li>`).join('')}
  $('sL').textContent=mine.reduce((a,p)=>a+(S.likes[p.id]||0),0);
  $('sD').textContent=mine.filter(p=>p.b==='done').length;
  const ns=S.posts.filter(p=>p.notice).slice(0,4);
