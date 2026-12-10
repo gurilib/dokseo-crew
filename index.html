@@ -229,8 +229,9 @@ let S={posts:[],likes:{},mine:new Set(),cms:{}};
 const admin=()=>!!(prof&&prof.is_admin),allowed=()=>B.slice(1).filter(b=>!b.adm||admin());
 
 const imgUrl=q=>sb.storage.from('scenes').getPublicUrl(q).data.publicUrl;
-const gi=p=>`<button class="gi" data-id="${p.id}" aria-label="사진 크게 보기"><img loading="lazy" alt="" src="${esc(imgUrl(p.img))}"><span class="gm">♡ ${S.likes[p.id]||0} · 댓글 ${(S.cms[p.id]||[]).length}</span></button>`;
-function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.82)};i.onerror=no;i.src=u})}
+const thumbPath=q=>q.replace(/\.jpg$/,'_t.jpg');
+const gi=p=>`<button class="gi" data-id="${p.id}" aria-label="사진 크게 보기"><img loading="lazy" decoding="async" alt="" src="${esc(imgUrl(thumbPath(p.img)))}" onerror="this.onerror=null;this.src='${esc(imgUrl(p.img))}'"><span class="gm">♡ ${S.likes[p.id]||0} · 댓글 ${(S.cms[p.id]||[]).length}</span></button>`;
+function shrink(f,m=1080,q=.78){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',q)};i.onerror=no;i.src=u})}
 let heroShown=0,heroT=null;
 function hero(){
  const h=$('hero');h.hidden=!(cur==='all'&&crewN!=null&&!mv);if(h.hidden)return;
@@ -302,7 +303,7 @@ function render(){
    const paths=(q.data||[]).map(x=>x.image_path);
    const r=await sb.rpc('remove_member',{p_id:mv.id,p_ban:ban});
    if(r.error||r.data!==true){alert('삭제하지 못했어요. 잠시 후 다시 시도해주세요.');return}
-   if(paths.length)await sb.storage.from('scenes').remove(paths);
+   if(paths.length)await sb.storage.from('scenes').remove(paths.flatMap(x=>[x,thumbPath(x)]));
    mv=null;await load();alert('삭제했어요.');
   };
  }
@@ -398,7 +399,7 @@ function wire(){
  document.querySelectorAll('.ct').forEach(e=>e.onclick=()=>{open[e.dataset.id]=!open[e.dataset.id];render()});
  document.querySelectorAll('.cm form').forEach(f=>f.onsubmit=async ev=>{ev.preventDefault();const i=f.querySelector('input'),v=i.value.trim();if(!v)return;
   i.disabled=true;open[f.dataset.id]=true;await sb.from('comments').insert({post_id:+f.dataset.id,body:v});load()});
- document.querySelectorAll('.del').forEach(e=>e.onclick=async()=>{if(confirm('이 글을 삭제할까요?')){const pp=S.posts.find(x=>x.id===+e.dataset.id);await sb.from('posts').delete().eq('id',+e.dataset.id);if(pp&&pp.img)await sb.storage.from('scenes').remove([pp.img]);load()}});
+ document.querySelectorAll('.del').forEach(e=>e.onclick=async()=>{if(confirm('이 글을 삭제할까요?')){const pp=S.posts.find(x=>x.id===+e.dataset.id);await sb.from('posts').delete().eq('id',+e.dataset.id);if(pp&&pp.img)await sb.storage.from('scenes').remove([pp.img,thumbPath(pp.img)]);load()}});
  document.querySelectorAll('.dc').forEach(e=>e.onclick=async()=>{if(confirm('이 댓글을 삭제할까요?')){await sb.from('comments').delete().eq('id',+e.dataset.id);load()}});
 }
 function side(){
@@ -442,11 +443,11 @@ $('go').onclick=async()=>{
  const b=$('sel').value,x=by(b),file=x.img?$('pic').files[0]:null;let t=$('txt').value.trim();if(x.img&&!file)return;if(!t&&x.img)t='📷';if(!t||!prof)return;
  busy=true;syncComposer();
  const o={board:b,body:t};
- if(file){try{const blob=await shrink(file),path=`${prof.id}/${Date.now()}.jpg`,up=await sb.storage.from('scenes').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;o.image_path=path}catch(e){busy=false;msg='사진을 올리지 못했어요. 다시 시도해주세요.';render();return}}
+ if(file){try{const blob=await shrink(file),path=`${prof.id}/${Date.now()}.jpg`,up=await sb.storage.from('scenes').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});if(up.error)throw up.error;o.image_path=path;try{await sb.storage.from('scenes').upload(thumbPath(path),await shrink(file,360,.7),{contentType:'image/jpeg',cacheControl:'31536000'})}catch(e){}}catch(e){busy=false;msg='사진을 올리지 못했어요. 다시 시도해주세요.';render();return}}
  if(x.book&&$('book').value.trim())o.book=$('book').value.trim();
  if(b==='news'&&$('date').value)o.event_date=$('date').value;
  const{error}=await sb.from('posts').insert(o);
- if(error&&o.image_path)await sb.storage.from('scenes').remove([o.image_path]);
+ if(error&&o.image_path)await sb.storage.from('scenes').remove([o.image_path,thumbPath(o.image_path)]);
  busy=false;
  if(error){msg='저장하지 못했어요. 잠시 후 다시 시도해주세요.';render();return}
  $('txt').value='';$('book').value='';$('date').value='';$('pic').value='';$('prev').hidden=true;cur=b;msg='';await load();
