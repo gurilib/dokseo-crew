@@ -157,6 +157,19 @@ main{position:relative;z-index:1}
 .mem .mb b{flex:0 1 auto}
 .dang{border:1px solid #e5484d;color:#e5484d;background:none;border-radius:8px;padding:4px 12px;font-size:12px;white-space:nowrap}
 .dang:hover{background:#e5484d;color:#fff}
+.mh{display:flex;justify-content:space-between;align-items:baseline}
+.mh small{font-weight:400;color:var(--sub);font-size:12px}
+.mem{gap:0;max-height:320px}
+.mem li{padding:0;border:0}
+.mem .mb{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:6px;border-radius:8px;border:0;background:none;text-align:left}
+.mem .mb:hover{background:var(--soft)}
+.mem .e{font-size:20px;line-height:1;text-align:center}
+.mem .t{display:flex;flex-direction:column;min-width:0}
+.mem .t b{flex:none;font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mem .t small{font-size:11px;color:var(--sub);white-space:nowrap}
+.mem .n{font-size:15px;font-weight:700;white-space:nowrap;text-align:right}
+.mem .n small{font-size:10px;font-weight:400;color:var(--sub);margin-left:2px}
+.mem .n.z{opacity:.5;font-weight:400}
 </style>
 </head>
 <body>
@@ -172,7 +185,7 @@ main{position:relative;z-index:1}
    <div class="stats"><div><b id="sP">0</b><span>내 글</span></div><div><b id="sL">0</b><span>받은 공감</span></div><div><b id="sD">0</b><span>완독</span></div></div>
   </section>
   <section class="card"><h3>내가 쓴 글</h3><ul class="mine" id="mine"></ul></section>
-  <section class="card" id="memberBox" hidden><h3>크루원 명단 <small id="memCnt" style="font-weight:400;color:var(--sub)"></small></h3><ul class="mem" id="members"></ul><p class="empty" style="font-size:12px;margin-top:8px">운영자에게만 보여요</p></section>
+  <section class="card" id="memberBox" hidden><h3 class="mh"><span>크루원 명단</span><small id="memCnt"></small></h3><ul class="mem" id="members"></ul></section>
   <button id="admBtn" hidden style="border:0;background:none;color:var(--sub);font-size:12px;text-align:left">운영자 로그인</button>
  </aside>
  <section class="center" id="center">
@@ -393,7 +406,7 @@ function side(){
  $('mine').innerHTML=mine.length?mine.map(p=>`<li><button style="--bc:var(${by(p.b).c})" data-id="${p.id}" data-b="${p.b}">${esc(p.t)}</button></li>`).join(''):'<p class="empty">아직 쓴 글이 없어요.</p>';
  $('sP').textContent=mine.length;
  $('memberBox').hidden=!admin();
- if(admin()){$('memCnt').textContent=`총 ${S.members.length}명`;$('members').innerHTML=S.members.map(m=>`<li><button class="mb" data-id="${m.id}" title="활동 보기"><span>${esc(m.emo)}</span><b>${esc(m.nick)}</b><em class="pc">글 ${S.pc[m.id]||0}</em>${m.is_admin?'<i>운영자</i>':''}<small>${new Date(m.created_at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small></button></li>`).join('')}
+ if(admin()){$('memCnt').textContent=`${S.members.length}명`;$('members').innerHTML=S.members.map(m=>`<li><button class="mb" data-id="${m.id}" title="활동 보기"><span class="e">${esc(m.emo)}</span><span class="t"><b>${esc(m.nick)}</b><small>${m.is_admin?'운영자 · ':''}${(x=>{const d=new Date(x);return (d.getMonth()+1)+'.'+d.getDate()})(m.created_at)} 가입</small></span><span class="n${S.pc[m.id]?'':' z'}">${S.pc[m.id]||0}<small>글</small></span></button></li>`).join('')}
  $('sL').textContent=mine.reduce((a,p)=>a+(S.likes[p.id]||0),0);
  $('sD').textContent=mine.filter(p=>p.b==='done').length;
  const ns=S.posts.filter(p=>p.notice).slice(0,4);
